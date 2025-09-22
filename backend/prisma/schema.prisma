@@ -17,7 +17,7 @@ model Usuario {
   id       String  @id @default(uuid())
   nome     String
   email    String  @unique
-  senha    String?
+  senha    String
   cpf      String  @unique
   telefone String?
   cargo    Cargo
@@ -45,7 +45,7 @@ model Hospital {
   cidade   String
   uf       String
   telefone String
-  email    String
+  email    String @unique
   cnpj     String @unique
 
   usuarios Usuario[]
