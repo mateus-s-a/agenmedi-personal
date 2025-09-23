@@ -10,3 +10,21 @@ Content-Type: application/json
     "telefone": "11999999999",
     "genero": "M"
 }
+
+
+# Criar Médico
+POST http://localhost:3333/usuarios/medico
+Content-Type: application/json
+
+{
+    "nome": "Medico01",
+    "email": "medico01@gmail.com",
+    "senha": "123456",
+    "cpf": "12345678901",
+    "telefone": "11999999999",
+    "genero": "M",
+    "crm": "CRM12345",
+    "valorConsulta": 150.00,
+    "duracaoConsulta": 45,
+    "especialidadeId": null
+}
