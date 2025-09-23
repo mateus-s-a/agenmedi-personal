@@ -34,7 +34,7 @@ export class UsuarioRepository {
     await client.diretor.create({ data: { usuarioId } });
   }
 
-  // TODO: remover 'transaction - tx' posteriormente
+  // TODO: remover 'transaction - tx' posteriormente pois é irrelante neste caso
   async criarMedico(
     usuarioId: string,
     dadosMedico: {
