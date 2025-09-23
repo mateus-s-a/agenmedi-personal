@@ -1,20 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Hospital, Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-
-type CreateHospitalInput = {
-  nome: string;
-  rua: string;
-  bairro: string;
-  cidade: string;
-  uf: string;
-  telefone: string;
-  email: string;
-  cnpj: string;
-};
+import { CreateHospitalInput, HospitalRepository } from './hospital.repository';
 
 @Injectable()
-export class HospitalRepository {
+export class PrismaHospitalRepository implements HospitalRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async criarHospital(
