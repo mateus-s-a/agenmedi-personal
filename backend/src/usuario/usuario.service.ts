@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { UsuarioRepository } from './usuario.repository';
+import { UsuarioRepository } from './repositories/usuario.repository';
 import { CreateDiretorDto } from './dtos/diretor.dto';
 import { CreateMedicoDto } from './dtos/medico.dto';
 import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
@@ -34,7 +34,7 @@ export class UsuarioService {
     await this.usuarioRepository.criarDiretor(usuario.id, tx);
 
     // Remove senha do objeto retornado
-    const { senha: _senha, ...usuarioCriado } = usuario;
+    const { senha: _senha, ...usuarioCriado } = usuario; // TODO: resolver colisão de não retornar a senha com teste unitário `usuario.service.spec.ts`
 
     return { usuario: usuarioCriado };
   }
