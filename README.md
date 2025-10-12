@@ -5,8 +5,8 @@ Sistema de gerenciamento de agenda de consultas médicas.
 
 Este fluxograma representa o fluxo de execução principal do sistema **AgenMedi**, mostrando desde a inicialização da aplicação até o processamento das principais funcionalidades de cadastro de usuários, hospitais e a integração entre eles, incluindo validações de negócio e tratamento de erros.
 
-> [!WARNING]- Foldable callout (folded by default)
-> Some details here
+> [!warning] IMPORTANT
+> This is a **read-only notebook**, all attempts to make changes here will fail. To create your own notes, create a new notebook. 
 
 ---
 
