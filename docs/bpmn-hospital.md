@@ -1,5 +1,5 @@
 ```mermaid
-flowchart TD
+flowchart LR
     %% Início do Processo Hospital
     START([Início - Cadastro Hospital]) --> VERIFICAR_HOSPITAL{Hospital existe no sistema?}
     
