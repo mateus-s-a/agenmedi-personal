@@ -1,3 +1,5 @@
+## Modelo Entidade-Relacionamento do Banco de Dados
+
 ```mermaid
 erDiagram
     HOSPITAL {

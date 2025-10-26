@@ -1,5 +1,9 @@
 ## Tecnologias e Framework
 
+
+> Esta estrutura está sujeita a mudanças no decorrer do desenvolvimento do projeto.
+
+
 ![NestJS](https://img.shields.io/badge/nestjs-%23E0234E.svg?style=for-the-badge&logo=nestjs&logod)
 
 > Para **Node.js** baseado em **TypeScript** que utiliza decorators e arquitetura modular inspirada no Angular.
