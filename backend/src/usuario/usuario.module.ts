@@ -13,6 +13,6 @@ import { PrismaUsuarioRepository } from './repositories/prisma-usuario.repositor
       useClass: PrismaUsuarioRepository,
     },
   ],
-  exports: [UsuarioRepository],
+  exports: [UsuarioRepository, UsuarioService],
 })
 export class UsuarioModule {}

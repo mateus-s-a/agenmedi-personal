@@ -32,7 +32,7 @@ export function Login() {
       const apiUrl = import.meta.env.VITE_BACKEND_URL
 
       // Substitua a URL pelo seu endpoint de login real
-      const response = await fetch(`${apiUrl}/login`, {
+      const response = await fetch(`${apiUrl}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -45,6 +45,8 @@ export function Login() {
         console.log('Login bem-sucedido:', data)
         // Ex: Salvar token e redirecionar para o dashboard
         // localStorage.setItem('token', data.token);
+        localStorage.setItem('token', data.access_token);
+        localStorage.setItem('user', JSON.stringify(data.user));
         alert('Login realizado com sucesso!')
         // navigate('/dashboard'); // Redireciona para a página principal após o login
       } else {
