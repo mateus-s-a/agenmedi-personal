@@ -1,4 +1,4 @@
-import { Cargo, Prisma, Usuario } from "@prisma/client";
+import { Cargo, Prisma, Usuario } from '@prisma/client';
 
 export type CreateUsuarioInput = {
   nome: string;
@@ -17,7 +17,7 @@ export type CreateMedicoInput = {
   valorConsulta?: number;
   duracaoConsulta?: number;
   especialidadeId?: string;
-}
+};
 
 export type MedicoWithUser = {
   id: string;
@@ -29,17 +29,18 @@ export type MedicoWithUser = {
   usuario: Usuario;
 };
 
-
-
 export abstract class UsuarioRepository {
-  /* CRIA */
   abstract criarUsuario(
     data: CreateUsuarioInput,
     tx?: Prisma.TransactionClient,
   ): Promise<Usuario>;
-  
-  // TODO: Transaction 'tx' ainda é necessário nos outros métodos abstrados?
+
   abstract criarDiretor(
+    usuarioId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void>;
+
+  abstract criarSecretario(
     usuarioId: string,
     tx?: Prisma.TransactionClient,
   ): Promise<void>;
@@ -50,8 +51,6 @@ export abstract class UsuarioRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<void>;
 
-
-  /* BUSCA */
   abstract buscarPorEmail(email: string): Promise<Usuario | null>;
   abstract buscarPorCrm(crm: string): Promise<MedicoWithUser | null>;
 }

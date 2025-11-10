@@ -267,7 +267,7 @@ export function Cadastro() {
       <div className="max-w-4xl mx-auto px-6">
         <header className="flex items-center justify-between mb-8">
           <button
-            onClick={() => navigate('/home-cliente')}
+            onClick={() => navigate('/sobre')}
             className="flex items-center gap-2 text-[#0c3c3a] hover:text-[#beefec] transition-colors font-medium cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />

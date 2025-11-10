@@ -2,17 +2,18 @@
  * Repository Mock para testes unitários
  */
 
-import { Usuario, Cargo } from '@prisma/client';
+import { Usuario } from '@prisma/client';
 import {
   UsuarioRepository,
   CreateUsuarioInput,
   CreateMedicoInput,
-  MedicoWithUser
+  MedicoWithUser,
 } from './usuario.repository';
 
 export class MockUsuarioRepository extends UsuarioRepository {
   private usuarios: Usuario[] = [];
   private diretores: { id: string; usuarioId: string }[] = [];
+  private secretarios: { id: string; usuarioId: string }[] = [];
   private medicos: (MedicoWithUser & { usuarioId: string })[] = [];
 
   async criarUsuario(data: CreateUsuarioInput): Promise<Usuario> {
@@ -42,8 +43,18 @@ export class MockUsuarioRepository extends UsuarioRepository {
     });
   }
 
-  async criarMedico(usuarioId: string, dadosMedico: CreateMedicoInput): Promise<void> {
-    const usuario = this.usuarios.find(u => u.id === usuarioId);
+  async criarSecretario(usuarioId: string): Promise<void> {
+    this.secretarios.push({
+      id: `sec-${Date.now()}`,
+      usuarioId,
+    });
+  }
+
+  async criarMedico(
+    usuarioId: string,
+    dadosMedico: CreateMedicoInput,
+  ): Promise<void> {
+    const usuario = this.usuarios.find((u) => u.id === usuarioId);
     if (!usuario) throw new Error('Usuário não encontrado');
 
     const medico: MedicoWithUser = {
@@ -59,26 +70,31 @@ export class MockUsuarioRepository extends UsuarioRepository {
     this.medicos.push(medico);
   }
 
-  
-  
   async buscarPorEmail(email: string): Promise<Usuario | null> {
-    return this.usuarios.find(u => u.email === email) || null;
+    return this.usuarios.find((u) => u.email === email) || null;
   }
 
   async buscarPorCrm(crm: string): Promise<MedicoWithUser | null> {
-    return this.medicos.find(m => m.crm === crm) || null;
+    return this.medicos.find((m) => m.crm === crm) || null;
   }
 
-  
-  
   // Métodos auxiliares para testes
   limpar(): void {
     this.usuarios = [];
     this.diretores = [];
     this.medicos = [];
+    this.secretarios = [];
   }
 
   obterUsuarios(): Usuario[] {
     return [...this.usuarios];
+  }
+
+  obterSecretarios(): { id: string; usuarioId: string }[] {
+    return [...this.secretarios];
+  }
+
+  obterDiretores(): { id: string; usuarioId: string }[] {
+    return [...this.diretores];
   }
 }
