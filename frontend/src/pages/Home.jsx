@@ -1,36 +1,55 @@
-import { UserRound, Hospital } from 'lucide-react'
+import React from 'react'
+import { User, Hospital } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { Input } from '@/components/ui/input'
 
 export function Home() {
-    const navigate = useNavigate()
-    return (
-        <div className="flex items-center justify-center w-screen min-h-screen bg-gradient-to-b from-[#338b85] via-[#5dc1b9] to-[#9ce0db]">
-            <div className="max-w-138 flex items-center justify-center flex-col">
-                <div className="col-span-2 text-center text-white">
-                    <h1 className="text-[19px] sm:text-[38px] font-bold pb-3 ">Bem-vindo ao AgenMedi</h1>
-                    <p className="text-sm sm:text-[19px] font-semibold ">Escolha uma das opções abaixo:</p>
-                </div>
-                <div className="w-152 h-180 sm:h-auto flex items-center justify-center flex-col sm:flex-row pt-8 sm:pt-17 gap-8">
-                    <div onClick={() => navigate('/home-paciente')} className="w-72 h-82 cursor-pointer flex flex-col items-center justify-center rounded-3xl bg-white text-center text-[#005954] shadow-lg transition-all duration-300 transform hover:-translate-y-1 hover:shadow-xl">
-                        <div className="w-[100px] h-[100px] p-4.5 rounded-full bg-[#9ce0db]">
-                            <UserRound className="w-16 h-16"/>
-                        </div>
-                        <h2 className="text-[22px] font-bold pt-7 pb-3">Sou paciente</h2>
-                        <p className="text-sm text-[#338b85] px-9 pb-13.5">
-                            Busque médicos e horários de consultas.
-                        </p>
-                    </div>
-                    <div onClick={() => navigate('/home-cliente')} className="w-72 h-82 cursor-pointer flex flex-col items-center justify-center rounded-3xl bg-white text-center text-[#005954] px-8 shadow-lg transition-all duration-300 transform hover:-translate-y-1 hover:shadow-xl">
-                        <div className="w-[100px] h-[100px] p-4.5 rounded-full bg-[#9ce0db]">
-                            <Hospital className="w-16 h-16"/>
-                        </div>
-                        <h2 className="text-[22px] font-bold pt-7 pb-3">Quero conhecer sobre</h2>
-                        <p className="text-sm text-[#338b85]">
-                            Saiba como o AgenMedi pode ajudar seu hospital a gerenciar consultas de forma eficiente.
-                        </p>
-                    </div>
-                </div>
-            </div>
+  const navigate = useNavigate()
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-[#d5ffff] via-[#9ce0db] to-[#5dc1b9] p-6">
+      <div className="text-center mb-16">
+        <h1 className="text-4xl font-bold mb-6 text-[#005954] drop-shadow-sm">
+          Bem-vindo ao AgenMedi
+        </h1>
+        <p className="text-lg max-w-xl text-[#005954] opacity-90">
+          Escolha uma das opções abaixo para começar:
+        </p>
+      </div>
+
+      <div className="flex flex-col md:flex-row gap-8">
+        {/* Card Paciente */}
+        <div
+          onClick={() => navigate('/paciente')}
+          className="cursor-pointer bg-white/90 backdrop-blur-sm p-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 flex flex-col items-center text-center w-72 border border-white/20"
+        >
+          <div className="bg-[#d5ffff] p-4 rounded-full mb-6">
+            <User className="w-16 h-16 text-[#005954]" />
+          </div>
+          <h2 className="text-xl font-bold mb-3 text-[#005954]">Sou Paciente</h2>
+          <p className="text-[#338b85] text-sm leading-relaxed">
+            Busque médicos, horários de consultas e agende facilmente na sua região.
+          </p>
         </div>
-    )
+
+        {/* Card Administrador/Hospital */}
+        <div
+          onClick={() => navigate('/sobre')}
+          className="cursor-pointer bg-white/90 backdrop-blur-sm p-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 flex flex-col items-center text-center w-72 border border-white/20"
+        >
+          <div className="bg-[#d5ffff] p-4 rounded-full mb-6">
+            <Hospital className="w-16 h-16 text-[#005954]" />
+          </div>
+          <h2 className="text-xl font-bold mb-3 text-[#005954]">Quero Conhecer o Sistema</h2>
+          <p className="text-[#338b85] text-sm leading-relaxed">
+            Saiba como o AgenMedi pode ajudar seu hospital a gerenciar consultas de forma eficiente.
+          </p>
+        </div>
+      </div>
+
+      {/* Elementos decorativos suaves */}
+      <div className="absolute top-10 left-10 w-32 h-32 bg-[#9ce0db] rounded-full opacity-20 blur-xl"></div>
+      <div className="absolute bottom-10 right-10 w-40 h-40 bg-[#d5ffff] rounded-full opacity-30 blur-xl"></div>
+    </div>
+  )
 }
