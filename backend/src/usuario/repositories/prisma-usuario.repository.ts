@@ -1,11 +1,11 @@
-import { Injectable } from "@nestjs/common";
-import { Prisma, Usuario } from "@prisma/client";
-import { PrismaService } from "src/prisma/prisma.service";
+import { Injectable } from '@nestjs/common';
+import { Prisma, Usuario } from '@prisma/client';
+import { PrismaService } from 'src/prisma/prisma.service';
 import {
   UsuarioRepository,
   CreateUsuarioInput,
   CreateMedicoInput,
-  MedicoWithUser
+  MedicoWithUser,
 } from './usuario.repository';
 
 @Injectable()
@@ -14,7 +14,6 @@ export class PrismaUsuarioRepository extends UsuarioRepository {
     super();
   }
 
-  
   async criarUsuario(
     data: CreateUsuarioInput,
     tx?: Prisma.TransactionClient,
@@ -31,6 +30,14 @@ export class PrismaUsuarioRepository extends UsuarioRepository {
     await client.diretor.create({ data: { usuarioId } });
   }
 
+  async criarSecretario(
+    usuarioId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    const client = tx ?? this.prisma;
+    await client.secretario.create({ data: { usuarioId } });
+  }
+
   async criarMedico(
     usuarioId: string,
     dadosMedico: CreateMedicoInput,
@@ -44,7 +51,6 @@ export class PrismaUsuarioRepository extends UsuarioRepository {
       },
     });
   }
-
 
   async buscarPorEmail(email: string): Promise<Usuario | null> {
     return this.prisma.usuario.findUnique({

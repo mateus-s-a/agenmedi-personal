@@ -3,10 +3,39 @@ POST http://localhost:3333/usuarios/diretor
 Content-Type: application/json
 
 {
-    "nome": "Diretor4",
-    "email": "diretor4@gmail.com",
+    "nome": "Diretor",
+    "email": "diretor@gmail.com",
     "senha": "123456",
     "cpf": "1234567891DS0",
     "telefone": "11999999999",
     "genero": "M"
+}
+
+###
+# @name loginDiretor
+POST http://localhost:3333/auth/login
+Content-Type: application/json
+
+{
+    "email": "diretor@gmail.com",
+    "senha": "123456"
+}
+
+
+###
+
+# Criar Secretário
+@token = {{loginDiretor.response.body.access_token}}
+
+POST http://localhost:3333/usuarios/secretario
+Content-Type: application/json
+Authorization: Bearer {{token}} 
+
+{
+    "nome": "Ana Julia",
+    "email": "anajulia.secretaria@gmail.com",
+    "senha": "123456",
+    "cpf": "111222333444",
+    "telefone": "65988887777",
+    "genero": "F"
 }

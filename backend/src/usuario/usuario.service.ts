@@ -3,9 +3,9 @@ import { UsuarioRepository } from './repositories/usuario.repository';
 import { CreateDiretorDto } from './dtos/diretor.dto';
 import { CreateMedicoDto } from './dtos/medico.dto';
 import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
-import { CrmJaExisteError } from 'src/erros/crm-ja-existe';
 import * as bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
+import { CreateSecretarioDto } from './dtos/secretario.dto';
 
 @Injectable()
 export class UsuarioService {
@@ -33,14 +33,12 @@ export class UsuarioService {
 
     await this.usuarioRepository.criarDiretor(usuario.id, tx);
 
-    // Remove senha do objeto retornado
-    const { senha: _senha, ...usuarioCriado } = usuario; // TODO: resolver colisão de não retornar a senha com teste unitário `usuario.service.spec.ts`
+    const { senha: _senha, ...usuarioCriado } = usuario;
 
     return { usuario: usuarioCriado };
   }
 
-  // TODO: remover 'transaction - tx' posteriormente pois é irrelevante neste método
-  async criarMedico(medico: CreateMedicoDto, tx?: Prisma.TransactionClient) {
+  async criarMedico(medico: CreateMedicoDto) {
     const usuarioExiste = await this.usuarioRepository.buscarPorEmail(
       medico.email,
     );
@@ -48,40 +46,57 @@ export class UsuarioService {
       throw new UsuarioJaExisteError();
     }
 
-    // Verifica se CRM do Médico já existe
-    const crmExiste = await this.usuarioRepository.buscarPorCrm(medico.crm);
-    if (crmExiste) {
-      throw new CrmJaExisteError();
-    }
-
     const senhaHash = await bcrypt.hash(medico.senha, 7);
 
-    const { crm, valorConsulta, duracaoConsulta, especialidadeId, ...dadosUsuario } = medico;
+    const {
+      crm,
+      valorConsulta,
+      duracaoConsulta,
+      especialidadeId,
+      ...dadosUsuario
+    } = medico;
 
-    const usuario = await this.usuarioRepository.criarUsuario(
-      {
-        ...dadosUsuario,
-        senha: senhaHash,
-        cargo: 'MEDICO',
-        ativo: true,
-      },
-      tx,
-    );
+    const usuario = await this.usuarioRepository.criarUsuario({
+      ...dadosUsuario,
+      senha: senhaHash,
+      cargo: 'MEDICO',
+      ativo: true,
+    });
 
-    await this.usuarioRepository.criarMedico(
-      usuario.id,
-      {
-        crm,
-        valorConsulta: valorConsulta || 0.0,
-        duracaoConsulta: duracaoConsulta || 30,
-        especialidadeId,
-      },
-      tx,
-    );
+    await this.usuarioRepository.criarMedico(usuario.id, {
+      crm,
+      valorConsulta: valorConsulta || 0.0,
+      duracaoConsulta: duracaoConsulta || 30,
+      especialidadeId,
+    });
 
-    // Remove senha do objeto retornado
     const { senha: _senha, ...usuarioCriado } = usuario;
 
-    return {usuario: usuarioCriado };
+    return { usuario: usuarioCriado };
+  }
+
+  async criarSecretario(secretario: CreateSecretarioDto) {
+    const usuarioExiste = await this.usuarioRepository.buscarPorEmail(
+      secretario.email,
+    );
+
+    if (usuarioExiste) {
+      throw new UsuarioJaExisteError();
+    }
+
+    const senhaHash = await bcrypt.hash(secretario.senha, 7);
+
+    const usuario = await this.usuarioRepository.criarUsuario({
+      ...secretario,
+      senha: senhaHash,
+      cargo: 'SECRETARIO',
+      ativo: true,
+    });
+
+    await this.usuarioRepository.criarSecretario(usuario.id);
+
+    const { senha: _senha, ...usuarioCriado } = usuario;
+
+    return { usuario: usuarioCriado };
   }
 }
