@@ -5,15 +5,17 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  Get,
 } from '@nestjs/common';
 import { UsuarioService } from './usuario.service';
 import { CreateDiretorDto } from './dtos/diretor.dto';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { UsuarioResponseDto } from './dtos/usuario.dto';
+import { UsuarioResponseDto, UsuariosResponseDto } from './dtos/usuario.dto';
 import { CreateSecretarioDto } from './dtos/secretario.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
@@ -47,5 +49,53 @@ export class UsuarioController {
   @Post('/secretario')
   async criarSecretario(@Body() secretarioData: CreateSecretarioDto) {
     return this.usuarioService.criarSecretario(secretarioData);
+  }
+
+  @ApiOkResponse({
+    description: 'Lista todos os usuários.',
+    type: [UsuariosResponseDto],
+  })
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Cargo.DIRETOR)
+  @HttpCode(HttpStatus.OK)
+  @Get()
+  async obterUsuarios() {
+    return this.usuarioService.obterUsuarios();
+  }
+
+  @ApiOkResponse({
+    description: 'Lista todos os usuários com cargo de Diretor.',
+    type: [UsuariosResponseDto],
+  })
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Cargo.DIRETOR)
+  @HttpCode(HttpStatus.OK)
+  @Get('/diretores')
+  async obterDiretores() {
+    return this.usuarioService.obterDiretores();
+  }
+
+  @ApiOkResponse({
+    description: 'Lista todos os usuários com cargo de Secretário.',
+    type: [UsuariosResponseDto],
+  })
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Cargo.DIRETOR, Cargo.SECRETARIO)
+  @HttpCode(HttpStatus.OK)
+  @Get('/secretarios')
+  async obterSecretarios() {
+    return this.usuarioService.obterSecretarios();
+  }
+
+  @ApiOkResponse({
+    description: 'Lista todos os usuários com cargo de Médico.',
+    type: [UsuariosResponseDto],
+  })
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Cargo.DIRETOR, Cargo.SECRETARIO)
+  @HttpCode(HttpStatus.OK)
+  @Get('/medicos')
+  async obterMedicos() {
+    return this.usuarioService.obterMedicos();
   }
 }

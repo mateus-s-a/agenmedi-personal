@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, Usuario } from '@prisma/client';
+import { Cargo, Prisma, Usuario } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   UsuarioRepository,
@@ -62,6 +62,16 @@ export class PrismaUsuarioRepository extends UsuarioRepository {
     return this.prisma.medico.findUnique({
       where: { crm },
       include: { usuario: true },
+    });
+  }
+
+  async obterUsuarios(): Promise<Usuario[]> {
+    return this.prisma.usuario.findMany();
+  }
+
+  async obterUsuariosPorCargo(cargo: Cargo): Promise<Usuario[]> {
+    return this.prisma.usuario.findMany({
+      where: { cargo },
     });
   }
 }

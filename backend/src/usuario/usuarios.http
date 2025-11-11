@@ -39,3 +39,19 @@ Authorization: Bearer {{token}}
     "telefone": "65988887777",
     "genero": "F"
 }
+
+###
+GET http://localhost:3333/usuarios
+Authorization: Bearer {{token}}
+
+###
+GET http://localhost:3333/usuarios/diretores
+Authorization: Bearer {{token}}
+
+###
+GET http://localhost:3333/usuarios/secretarios
+Authorization: Bearer {{token}}
+
+###
+GET http://localhost:3333/usuarios/medicos
+Authorization: Bearer {{token}}

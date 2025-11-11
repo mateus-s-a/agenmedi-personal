@@ -4,12 +4,17 @@ import { CreateDiretorDto } from './dtos/diretor.dto';
 import { CreateMedicoDto } from './dtos/medico.dto';
 import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
 import * as bcrypt from 'bcryptjs';
-import { Prisma } from '@prisma/client';
+import { Cargo, Prisma, Usuario } from '@prisma/client';
 import { CreateSecretarioDto } from './dtos/secretario.dto';
 
 @Injectable()
 export class UsuarioService {
   constructor(private readonly usuarioRepository: UsuarioRepository) {}
+
+  private stripSenha(usuario: Usuario) {
+    const { senha: _senha, ...usuarioSemSenha } = usuario;
+    return usuarioSemSenha;
+  }
 
   async criarDiretor(diretor: CreateDiretorDto, tx?: Prisma.TransactionClient) {
     const usuarioExiste = await this.usuarioRepository.buscarPorEmail(
@@ -98,5 +103,31 @@ export class UsuarioService {
     const { senha: _senha, ...usuarioCriado } = usuario;
 
     return { usuario: usuarioCriado };
+  }
+
+  async obterUsuarios() {
+    const usuarios = await this.usuarioRepository.obterUsuarios();
+    return usuarios.map((usuario) => this.stripSenha(usuario));
+  }
+
+  async obterSecretarios() {
+    const usuarios = await this.usuarioRepository.obterUsuariosPorCargo(
+      Cargo.SECRETARIO,
+    );
+    return usuarios.map((usuario) => this.stripSenha(usuario));
+  }
+
+  async obterDiretores() {
+    const usuarios = await this.usuarioRepository.obterUsuariosPorCargo(
+      Cargo.DIRETOR,
+    );
+    return usuarios.map((usuario) => this.stripSenha(usuario));
+  }
+
+  async obterMedicos() {
+    const usuarios = await this.usuarioRepository.obterUsuariosPorCargo(
+      Cargo.MEDICO,
+    );
+    return usuarios.map((usuario) => this.stripSenha(usuario));
   }
 }

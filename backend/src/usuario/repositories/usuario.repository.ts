@@ -53,4 +53,8 @@ export abstract class UsuarioRepository {
 
   abstract buscarPorEmail(email: string): Promise<Usuario | null>;
   abstract buscarPorCrm(crm: string): Promise<MedicoWithUser | null>;
+
+  abstract obterUsuarios(): Promise<Usuario[]>;
+
+  abstract obterUsuariosPorCargo(cargo: Cargo): Promise<Usuario[]>;
 }

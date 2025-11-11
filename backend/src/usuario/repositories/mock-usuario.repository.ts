@@ -2,7 +2,7 @@
  * Repository Mock para testes unitários
  */
 
-import { Usuario } from '@prisma/client';
+import { Cargo, Usuario } from '@prisma/client';
 import {
   UsuarioRepository,
   CreateUsuarioInput,
@@ -11,6 +11,9 @@ import {
 } from './usuario.repository';
 
 export class MockUsuarioRepository extends UsuarioRepository {
+  obterUsuariosPorCargo(cargo: Cargo): Promise<Usuario[]> {
+    throw new Error('Method not implemented.');
+  }
   private usuarios: Usuario[] = [];
   private diretores: { id: string; usuarioId: string }[] = [];
   private secretarios: { id: string; usuarioId: string }[] = [];
@@ -86,7 +89,7 @@ export class MockUsuarioRepository extends UsuarioRepository {
     this.secretarios = [];
   }
 
-  obterUsuarios(): Usuario[] {
+  async obterUsuarios(): Promise<Usuario[]> {
     return [...this.usuarios];
   }
 
