@@ -6,6 +6,7 @@ import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
 import * as bcrypt from 'bcryptjs';
 import { Cargo, Prisma, Usuario } from '@prisma/client';
 import { CreateSecretarioDto } from './dtos/secretario.dto';
+import { CrmJaExisteError } from 'src/erros/crm-ja-existe.error';
 
 @Injectable()
 export class UsuarioService {
@@ -43,12 +44,19 @@ export class UsuarioService {
     return { usuario: usuarioCriado };
   }
 
-  async criarMedico(medico: CreateMedicoDto) {
+  async criarMedico(medico: CreateMedicoDto, tx?: Prisma.TransactionClient) {
     const usuarioExiste = await this.usuarioRepository.buscarPorEmail(
       medico.email,
     );
     if (usuarioExiste) {
       throw new UsuarioJaExisteError();
+    }
+
+    const crmExiste = await this.usuarioRepository.buscarPorCrm(
+      medico.crm
+    );
+    if (crmExiste) {
+      throw new CrmJaExisteError();
     }
 
     const senhaHash = await bcrypt.hash(medico.senha, 7);
@@ -61,19 +69,25 @@ export class UsuarioService {
       ...dadosUsuario
     } = medico;
 
-    const usuario = await this.usuarioRepository.criarUsuario({
-      ...dadosUsuario,
-      senha: senhaHash,
-      cargo: 'MEDICO',
-      ativo: true,
-    });
+    const usuario = await this.usuarioRepository.criarUsuario(
+      {
+        ...dadosUsuario,
+        senha: senhaHash,
+        cargo: 'MEDICO',
+        ativo: true,
+      },
+      tx
+    );
 
-    await this.usuarioRepository.criarMedico(usuario.id, {
-      crm,
-      valorConsulta: valorConsulta || 0.0,
-      duracaoConsulta: duracaoConsulta || 30,
-      especialidadeId,
-    });
+    await this.usuarioRepository.criarMedico(usuario.id,
+      {
+        crm,
+        valorConsulta: valorConsulta || 0.0,
+        duracaoConsulta: duracaoConsulta || 30,
+        especialidadeId,
+      },
+      tx
+    );
 
     const { senha: _senha, ...usuarioCriado } = usuario;
 

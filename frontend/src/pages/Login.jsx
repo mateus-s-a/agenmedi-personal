@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ArrowLeft, LogIn, Mail, Lock } from 'lucide-react'
+import { ArrowLeft, LogIn, Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { useNavigate, Link } from 'react-router-dom'
 
 export function Login() {
@@ -9,6 +9,7 @@ export function Login() {
     senha: '',
   })
   const [error, setError] = useState('') // Estado para mensagens de erro
+  const [showPassword, setShowPassword] = useState(false) // Novo estado para visibilidade da senha
 
   const handleChange = (e) => {
     setError('') // Limpa o erro ao digitar
@@ -16,6 +17,11 @@ export function Login() {
       ...formData,
       [e.target.id]: e.target.value,
     })
+  }
+
+  // Função para alternar a visibilidade da senha
+  const togglePasswordVisibility = () => {
+    setShowPassword(!showPassword)
   }
 
   const handleSubmit = async (e) => {
@@ -48,7 +54,15 @@ export function Login() {
         localStorage.setItem('token', data.access_token);
         localStorage.setItem('user', JSON.stringify(data.user));
         alert('Login realizado com sucesso!')
-        // navigate('/dashboard'); // Redireciona para a página principal após o login
+        if(data.user.cargo=="DIRETOR") {
+          navigate('/dashboard-diretor');
+        }
+        if(data.user.cargo=="SECRETARIO") {
+          navigate('/dashboard-secretario');
+        }
+        if(data.user.cargo=="MEDICO") {
+          navigate('/dashboard-medico');
+        }
       } else {
         const errorData = await response.json()
         setError(errorData.message || 'Email ou senha inválidos.')
@@ -60,8 +74,24 @@ export function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#d5ffff] via-[#9ce0db] to-[#5dc1b9] flex items-center justify-center py-8">
-      <div className="max-w-md w-full mx-auto px-6">
+    <div className="min-h-screen bg-gradient-to-b from-[#338b85] via-[#5dc1b9] to-[#9ce0db] flex items-start justify-center py-8">
+      <div className="max-w-md w-full mx-auto">
+        <header className="flex items-center justify-between mb-8">
+          <button
+            onClick={() => navigate('/Home-Cliente')}
+            className="flex items-center gap-2 text-[#0c3c3a] hover:text-[#beefec] transition-colors font-medium cursor-pointer"
+          >
+            <ArrowLeft className="w-5 h-5" />
+            Voltar
+          </button>
+          <div className="text-center">
+            <h1 className="text-3xl font-bold text-[#0f3c3b]">
+              AgenMedi
+            </h1>
+            <p className="text-[#0f3c3b]">Sistema de Gestão Hospitalar</p>
+          </div>
+          <div className="w-20"></div>
+        </header>
         {/* Form Container */}
         <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
           <div className="bg-[#005954] text-white py-6 px-8 text-center">
@@ -105,14 +135,24 @@ export function Login() {
                     <Lock className="w-5 h-5 text-gray-400" />
                   </span>
                   <input
-                    type="password"
+                    // Altera o tipo entre 'password' e 'text' baseado no estado showPassword
+                    type={showPassword ? 'text' : 'password'}
                     id="senha"
                     value={formData.senha}
                     onChange={handleChange}
                     placeholder="Digite sua senha"
-                    className="w-full pl-10 pr-4 py-3 border border-[#9ce0db] rounded-lg focus:ring-2 focus:ring-[#005954] focus:border-transparent transition-all"
+                    className="w-full pl-10 pr-10 py-3 border border-[#9ce0db] rounded-lg focus:ring-2 focus:ring-[#005954] focus:border-transparent transition-all"
                     required
                   />
+                  {/* Botão para mostrar/esconder senha */}
+                  <button
+                    type="button" // Importante: deve ser type="button" para não submeter o formulário
+                    onClick={togglePasswordVisibility}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-[#005954] transition-colors"
+                  >
+                    {/* Exibe Eye ou EyeOff com base no estado showPassword */}
+                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
                 </div>
               </div>
             </div>

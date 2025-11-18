@@ -8,18 +8,40 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// --- ENUMS ---
+
 enum Cargo {
   DIRETOR
   SECRETARIO
   MEDICO
 }
 
+enum StatusConsulta {
+  AGENDADA
+  CONFIRMADA
+  CANCELADA
+  REALIZADA
+  NAO_COMPARECEU
+}
+
+enum DiaSemana {
+  DOMINGO
+  SEGUNDA
+  TERCA
+  QUARTA
+  QUINTA
+  SEXTA
+  SABADO
+}
+
+// --- MODELOS ---
+
 model Usuario {
   id       String  @id @default(uuid())
   nome     String
   email    String  @unique
   senha    String
-  cpf      String  @unique
+  cpf      String
   telefone String?
   cargo    Cargo
   ativo    Boolean @default(true)
@@ -28,6 +50,7 @@ model Usuario {
   hospitalId String?   @map("hospital_id")
   hospital   Hospital? @relation(fields: [hospitalId], references: [id])
 
+  // Perfis de utilizador
   medico     Medico?
   secretario Secretario?
   diretor    Diretor?
@@ -47,7 +70,7 @@ model Hospital {
   uf       String
   telefone String
   email    String @unique
-  cnpj     String @unique
+  cnpj     String
 
   usuarios Usuario[]
 
@@ -64,12 +87,12 @@ model Medico {
   usuario   Usuario @relation(fields: [usuarioId], references: [id])
 
   valorConsulta   Float? @default(0.0) @map("valor_consulta")
-  duracaoConsulta Int?   @default(30) @map("duracao_consulta") // duração em minutos: padrão 30 minutos
+  duracaoConsulta Int?   @default(30) @map("duracao_consulta") // Duração padrão em minutos
 
-  relatorios Relatorio[]
+  consultas     Consulta[]
+  agendaConfigs AgendaConfig[]
 
-  especialidadeId String?        @map("especialidade_id")
-  especialidade   Especialidade? @relation(fields: [especialidadeId], references: [id])
+  especialidade String? @map("especialidade")
 
   @@map("medicos")
 }
@@ -80,6 +103,8 @@ model Secretario {
   usuario   Usuario @relation(fields: [usuarioId], references: [id])
 
   pacientes Paciente[]
+
+  consultasAgendadas Consulta[]
 
   @@map("secretarios")
 }
@@ -96,14 +121,14 @@ model Paciente {
   id       String  @id @default(uuid())
   nome     String
   email    String  @unique
-  cpf      String  @unique
+  cpf      String
   telefone String?
   genero   String?
 
   cadastradoPorSecretarioId String?     @map("cadastrado_por_secretario_id")
   cadastradoPorSecretario   Secretario? @relation(fields: [cadastradoPorSecretarioId], references: [id])
 
-  relatorios Relatorio[]
+  consultas Consulta[]
 
   dataNascimento DateTime? @map("data_nascimento")
   dataCadastro   DateTime  @default(now()) @map("data_cadastro")
@@ -111,28 +136,45 @@ model Paciente {
   @@map("pacientes")
 }
 
-model Especialidade {
-  id        String   @id @default(uuid())
-  nome      String
-  descricao String?
-  medicos   Medico[]
+model AgendaConfig {
+  id String @id @default(uuid())
+
+  diaSemana     DiaSemana @map("dia_semana")
+  horarioInicio String    @map("horario_inicio") // Formato HH:mm (ex: "08:00")
+  horarioFim    String    @map("horario_fim") // Formato HH:mm (ex: "18:00")
+
+  almocoInicio String? @map("almoco_inicio")
+  almocoFim    String? @map("almoco_fim")
+
+  medicoId String @map("medico_id")
+  medico   Medico @relation(fields: [medicoId], references: [id], onDelete: Cascade)
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
-  @@map("especialidades")
+  @@map("agenda_configs")
 }
 
-model Relatorio {
-  id         String   @id @default(uuid())
-  conteudo   String
-  medicoId   String   @map("medico_id")
-  medico     Medico?  @relation(fields: [medicoId], references: [id])
+model Consulta {
+  id String @id @default(uuid())
+
+  dataHoraInicio DateTime       @map("data_hora_inicio")
+  dataHoraFim    DateTime       @map("data_hora_fim")
+  observacoes    String?
+  status         StatusConsulta @default(AGENDADA)
+
+  // Relações
+  medicoId String @map("medico_id")
+  medico   Medico @relation(fields: [medicoId], references: [id])
+
   pacienteId String   @map("paciente_id")
   paciente   Paciente @relation(fields: [pacienteId], references: [id])
 
+  agendadoPorId String?     @map("agendado_por_id")
+  secretario    Secretario? @relation(fields: [agendadoPorId], references: [id])
+
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
-  @@map("relatorios")
+  @@map("consultas")
 }

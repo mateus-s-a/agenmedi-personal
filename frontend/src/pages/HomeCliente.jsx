@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import logo from '../assets/logo.png'
 import apresentacao from '../assets/Img-apresentacao.jpg'
-import { LogIn, UserPlus, House} from 'lucide-react'
+import { LogIn, UserPlus, House, Stethoscope} from 'lucide-react'
 
 export function HomeCliente() {
     const navigate = useNavigate()
@@ -9,13 +8,14 @@ export function HomeCliente() {
         <div className="flex flex-col items-center max-w-full h-screen bg-[#d5ffff] overflow-x-hidden">
             <div className="flex justify-center items-center w-screen h-20 bg-[#005954] fixed top-0 mr-4">
                 <div className="flex justify-center w-320 h-20">
-                    <img src={logo} alt="Logo do AgenMedi" className="w-14 h-14 mt-3 ml-12 bg-[#d5ffff] p-1 rounded-[10px]"/>
-                    <h1 className="text-[40px] mt-2.5 ml-3 font-bold">
+                    <div onClick={() => navigate('/')} className="flex justify-start gap-2 text-black hover:text-white cursor-pointer transition-colors mt-1 ml-1">
+                        <Stethoscope className="w-14 h-14 mt-3 ml-8 p-1"/>
+                        <h1 className="text-[40px] mt-2.5 ml-3 font-bold">
                         AgenMedi
-                    </h1>
-                    <button onClick={() => navigate('/')} className="flex items-center justify-center gap-1 cursor-pointer w-20 h-8 border rounded-[10px] border-black bg-black text-white text-sm mt-6 ml-5 hover:bg-white hover:text-black"><House className="h-5"/>Home</button>
+                        </h1>
+                    </div>
                     <button onClick={() => navigate('/cadastro')} className="flex items-center justify-center gap-1 cursor-pointer w-25 h-8 border rounded-[10px] border-black bg-black text-white text-sm mt-6 ml-auto hover:opacity-85 hover:bg-white hover:text-black"><UserPlus className="h-5"/>Cadastro</button>
-                    <button className="flex items-center justify-center gap-1 cursor-pointer w-20 h-8 border rounded-[10px] border-black bg-black text-white text-sm mt-6 ml-3 mr-8 hover:opacity-85 hover:bg-white hover:text-black"><LogIn className="h-5"/>Login</button>
+                    <button onClick={() => navigate('/login')} className="flex items-center justify-center gap-1 cursor-pointer w-20 h-8 border rounded-[10px] border-black bg-black text-white text-sm mt-6 ml-3 mr-8 hover:opacity-85 hover:bg-white hover:text-black"><LogIn className="h-5"/>Login</button>
                 </div>    
             </div>
             <div className="max-w-320 h-136 grid grid-cols-2 gap-16 mt-28 mb-8 text-black">

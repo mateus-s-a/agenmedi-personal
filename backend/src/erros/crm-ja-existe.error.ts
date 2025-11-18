@@ -6,6 +6,6 @@ import { ConflictException } from '@nestjs/common';
 
 export class CrmJaExisteError extends ConflictException {
   constructor() {
-    super('CRM já existe.');
+    super('CRM já cadastrado no sistema.');
   }
 }

@@ -21,6 +21,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { Cargo } from '@prisma/client';
+import { CreateMedicoDto } from './dtos/medico.dto';
 
 @ApiTags('Usuários')
 @Controller('usuarios')
@@ -49,6 +50,19 @@ export class UsuarioController {
   @Post('/secretario')
   async criarSecretario(@Body() secretarioData: CreateSecretarioDto) {
     return this.usuarioService.criarSecretario(secretarioData);
+  }
+
+  @ApiCreatedResponse({
+    description: 'Médico criado com sucesso.',
+    type: UsuarioResponseDto,
+  })
+  @ApiConflictResponse({ description: 'E-mail, CPF ou CRM já em uso.' })
+  @HttpCode(HttpStatus.CREATED)
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Cargo.DIRETOR)
+  @Post('/medico')
+  async criarMedico(@Body() medicoData: CreateMedicoDto) {
+    return this.usuarioService.criarMedico(medicoData);
   }
 
   @ApiOkResponse({

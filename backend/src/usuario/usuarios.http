@@ -55,3 +55,24 @@ Authorization: Bearer {{token}}
 ###
 GET http://localhost:3333/usuarios/medicos
 Authorization: Bearer {{token}}
+
+
+
+### Criar Médico
+POST http://localhost:3333/usuarios/medico
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "nome": "Dr. João Silva",
+    "email": "joao.silva@hospital.com",
+    "senha": "senha123",
+    "cpf": "12345678900",
+    "telefone": "11999999999",
+    "genero": "M",
+    "hospitalId": "uuid-do-hospital",
+    "crm": "CRM-SP-123456",
+    "valorConsulta": 150.00,
+    "duracaoConsulta": 30,
+    "especialidadeId": "uuid-da-especialidade"
+}

@@ -8,6 +8,7 @@ export class CreateMedicoDto {
   email: string;
 
   @IsString()
+  @MinLength(4)
   senha: string;
 
   @IsString()
@@ -15,6 +16,7 @@ export class CreateMedicoDto {
   telefone?: string;
 
   @IsString()
+  @MinLength(11)
   cpf: string;
 
   @IsOptional()
@@ -26,6 +28,7 @@ export class CreateMedicoDto {
   hospitalId?: string;
 
   @IsString()
+  @MinLength(10)
   crm: string;
 
   @IsOptional()
