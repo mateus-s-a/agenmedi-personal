@@ -70,9 +70,7 @@ Authorization: Bearer {{token}}
     "cpf": "12345678900",
     "telefone": "11999999999",
     "genero": "M",
-    "hospitalId": "uuid-do-hospital",
     "crm": "CRM-SP-123456",
     "valorConsulta": 150.00,
-    "duracaoConsulta": 30,
-    "especialidadeId": "uuid-da-especialidade"
+    "duracaoConsulta": 30
 }

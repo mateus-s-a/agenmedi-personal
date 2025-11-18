@@ -24,7 +24,7 @@ export type MedicoWithUser = {
   crm: string;
   valorConsulta: number | null;
   duracaoConsulta: number | null;
-  especialidadeId: string | null;
+  especialidadeId?: string | null;
   usuarioId: string;
   usuario: Usuario;
 };
