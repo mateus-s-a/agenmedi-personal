@@ -100,4 +100,17 @@ export class MockUsuarioRepository extends UsuarioRepository {
   obterDiretores(): { id: string; usuarioId: string }[] {
     return [...this.diretores];
   }
+
+  async buscarPorId(usuarioId: string): Promise<Usuario | null> {
+    return this.usuarios.find((u) => u.id === usuarioId) || null;
+  }
+
+  async deletarUsuario(usuarioId: string): Promise<void> {
+    this.usuarios = this.usuarios.filter((u) => u.id !== usuarioId);
+    this.diretores = this.diretores.filter((d) => d.usuarioId !== usuarioId);
+    this.secretarios = this.secretarios.filter(
+      (s) => s.usuarioId !== usuarioId,
+    );
+    this.medicos = this.medicos.filter((m) => m.usuarioId !== usuarioId);
+  }
 }

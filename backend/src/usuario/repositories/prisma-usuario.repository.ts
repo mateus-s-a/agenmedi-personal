@@ -87,6 +87,54 @@ export class PrismaUsuarioRepository extends UsuarioRepository {
   ): Promise<void> {
     const client = tx ?? this.prisma;
 
+    const usuario = await client.usuario.findUnique({
+      where: { id: usuarioId },
+    });
+
+    if (!usuario) return;
+
+    // Deleta registros relacionados manualmente
+    if (usuario.cargo === 'MEDICO') {
+      await client.consulta.deleteMany({
+        where: { medicoId: usuarioId },
+      });
+
+      await client.agendaConfig.deleteMany({
+        where: { 
+          medico: {
+            usuarioId: usuarioId
+          }
+        },
+      });
+
+      await client.medico.delete({
+        where: { usuarioId: usuarioId },
+      });
+    } else if (usuario.cargo === 'SECRETARIO') {
+      // Atualizar consultas para remover referência ao secretário
+      await client.consulta.updateMany({
+        where: { agendadoPorId: usuarioId },
+        data: { agendadoPorId: null },
+      });
+
+      // Atualizar pacientes para remover referência ao secretário
+      await client.paciente.updateMany({
+        where: { cadastradoPorSecretarioId: usuarioId },
+        data: { cadastradoPorSecretarioId: null },
+      });
+
+      // Deletar o registro de secretário
+      await client.secretario.delete({
+        where: { usuarioId: usuarioId },
+      });
+    } else if (usuario.cargo === 'DIRETOR') {
+      // Deletar o registro de diretor
+      await client.diretor.delete({
+        where: { usuarioId: usuarioId },
+      });
+    }
+
+    // Finalmente, deletar o usuário
     await client.usuario.delete({
       where: { id: usuarioId },
     });
