@@ -2,11 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { UsuarioRepository } from './repositories/usuario.repository';
 import { CreateDiretorDto } from './dtos/diretor.dto';
 import { CreateMedicoDto } from './dtos/medico.dto';
+import { CreateSecretarioDto } from './dtos/secretario.dto';
 import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
+import { CrmJaExisteError } from 'src/erros/crm-ja-existe.error';
+import { UsuarioNaoEncontradoError } from 'src/erros/usuario-nao-encontrado.error';
+import { OperacaoNaoPermitidaError } from 'src/erros/operacao-nao-permitida.error';
 import * as bcrypt from 'bcryptjs';
 import { Cargo, Prisma, Usuario } from '@prisma/client';
-import { CreateSecretarioDto } from './dtos/secretario.dto';
-import { CrmJaExisteError } from 'src/erros/crm-ja-existe.error';
 
 @Injectable()
 export class UsuarioService {
@@ -143,5 +145,39 @@ export class UsuarioService {
       Cargo.MEDICO,
     );
     return usuarios.map((usuario) => this.stripSenha(usuario));
+  }
+
+  async deletarUsuario(usuarioId: string, cargoSolicitante: Cargo) {
+    const usuario = await this.usuarioRepository.buscarPorId(usuarioId);
+
+    if (!usuario) {
+      throw new UsuarioNaoEncontradoError();
+    }
+
+    // Valida permissão
+    if (cargoSolicitante === Cargo.DIRETOR) {
+      if (usuario.cargo === Cargo.DIRETOR) {
+        throw new OperacaoNaoPermitidaError(
+          'Diretor não pode deletar outro Diretor.'
+        );
+      }
+    } else if (cargoSolicitante === Cargo.SECRETARIO) {
+      if (usuario.cargo !== Cargo.MEDICO) {
+        throw new OperacaoNaoPermitidaError(
+          'Secretário somente pode deletar Médico.'
+        );
+      }
+    } else {
+      throw new OperacaoNaoPermitidaError(
+        'Você não tem permissão para deletar usuários.'
+      );
+    }
+
+    await this.usuarioRepository.deletarUsuario(usuarioId);
+
+    return {
+      message: 'Usuário deletado com sucesso.',
+      usuarioId
+    };
   }
 }

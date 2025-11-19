@@ -74,4 +74,21 @@ export class PrismaUsuarioRepository extends UsuarioRepository {
       where: { cargo },
     });
   }
+
+  async buscarPorId(usuarioId: string): Promise<Usuario | null> {
+    return this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+    });
+  }
+
+  async deletarUsuario(
+    usuarioId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    const client = tx ?? this.prisma;
+
+    await client.usuario.delete({
+      where: { id: usuarioId },
+    });
+  }
 }

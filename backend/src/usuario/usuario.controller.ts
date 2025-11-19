@@ -6,6 +6,9 @@ import {
   HttpStatus,
   UseGuards,
   Get,
+  Delete,
+  Param,
+  Request,
 } from '@nestjs/common';
 import { UsuarioService } from './usuario.service';
 import { CreateDiretorDto } from './dtos/diretor.dto';
@@ -14,6 +17,8 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiTags,
+  ApiNotFoundResponse,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { UsuarioResponseDto, UsuariosResponseDto } from './dtos/usuario.dto';
 import { CreateSecretarioDto } from './dtos/secretario.dto';
@@ -111,5 +116,22 @@ export class UsuarioController {
   @Get('/medicos')
   async obterMedicos() {
     return this.usuarioService.obterMedicos();
+  }
+
+  @ApiOkResponse({
+    description: 'Usuário deletado com sucesso.',
+  })
+  @ApiNotFoundResponse({ description: 'Usuário não encontrado.' })
+  @ApiForbiddenResponse({ description: 'Operação não permitida.' })
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Cargo.DIRETOR, Cargo.SECRETARIO)
+  @HttpCode(HttpStatus.OK)
+  @Delete(':id')
+  async deletarUsuario(
+    @Param('id') usuarioId: string,
+    @Request() req: any,
+  ) {
+    const cargoSolicitante = req.user.cargo;
+    return this.usuarioService.deletarUsuario(usuarioId, cargoSolicitante);
   }
 }

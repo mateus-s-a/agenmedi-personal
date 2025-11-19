@@ -74,3 +74,32 @@ Authorization: Bearer {{token}}
     "valorConsulta": 150.00,
     "duracaoConsulta": 30
 }
+
+
+
+### Deletar Secretário (como Diretor)
+@usuarioId = 2b4e4a8e-4c60-49c1-98a1-0783241aeced
+DELETE http://localhost:3333/usuarios/{{usuarioId}}
+Authorization: Bearer {{token}}
+
+### Deletar Médico (como Diretor)
+@medicoId = 7cd490b6-60e9-4b99-a42e-7ea321037c1b
+DELETE http://localhost:3333/usuarios/{{medicoId}}
+Authorization: Bearer {{token}}
+
+
+### Deletar Médico (como Secretário) - Primeiro logando como Secretário
+# @name loginSecretario
+POST http://localhost:3333/auth/login
+Content-Type: application/json
+
+{
+    "email": "anajulia.secretaria@gmail.com",
+    "senha": "123456"
+}
+
+###
+@tokenSecretario = {{loginSecretario.response.body.access_token}}
+@medicoIdParaDeletar = 0
+DELETE http://localhost:3333/usuarios/{{medicoIdParaDeletar}}
+Authorization: Bearer {{tokenSecretario}}

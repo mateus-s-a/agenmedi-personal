@@ -57,4 +57,11 @@ export abstract class UsuarioRepository {
   abstract obterUsuarios(): Promise<Usuario[]>;
 
   abstract obterUsuariosPorCargo(cargo: Cargo): Promise<Usuario[]>;
+
+  abstract deletarUsuario(
+    usuarioId: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<void>;
+
+  abstract buscarPorId(usuarioId: string): Promise<Usuario | null>;
 }
