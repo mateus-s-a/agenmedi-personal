@@ -153,12 +153,6 @@ export class ConsultaService {
       );
     }
 
-    if (dadosAtualizados.medicoId || dadosAtualizados.pacienteId) {
-      throw new BadRequestException(
-        'Médico ou paciente não podem ser alterados após agendamento.',
-      );
-    }
-
     if (
       consultaExistente.status === 'REALIZADA' &&
       dadosAtualizados.status === 'AGENDADA'

@@ -114,7 +114,7 @@ export class ConsultaController {
   })
   @HttpCode(HttpStatus.OK)
   @Roles(Cargo.DIRETOR, Cargo.SECRETARIO, Cargo.MEDICO)
-  @Get(':medicoId')
+  @Get('/por-medico/:medicoId')
   async obterConsultasPorMedico(@Param('medicoId') medicoId: string) {
     return this.consultaService.obterConsultasPorMedicoId(medicoId);
   }
@@ -125,7 +125,7 @@ export class ConsultaController {
   })
   @HttpCode(HttpStatus.OK)
   @Roles(Cargo.SECRETARIO, Cargo.MEDICO)
-  @Get(':pacienteId')
+  @Get('/por-paciente/:pacienteId')
   async obterConsultasPorPaciente(@Param('pacienteId') pacienteId: string) {
     return this.consultaService.obterConsultasPorPacienteId(pacienteId);
   }

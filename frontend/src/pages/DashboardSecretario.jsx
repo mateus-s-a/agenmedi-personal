@@ -11,14 +11,15 @@ export function DashboardSecretario() {
   const [editingType, setEditingType] = useState(null);
   const [editing, setEditing] = useState(null);
 
-  // estados para o modal de consultas
+  // estados para o modal de consultas/agenda
+  // consultas
   const [showConsultaModal, setShowConsultaModal] = useState(false);
   const [dataConsulta, setDataConsulta] = useState(new Date().toISOString().split('T')[0]); // Data de hoje padrão
   const [consultasDoDia, setConsultasDoDia] = useState([]);
-
-  // estados para o modal de agenda
+  // agenda
   const [showAgendaMedicoModal, setShowAgendaMedicoModal] = useState(false);
-  const [medicoAgendaAtual, setMedicoAgendaAtual] = useState(null);
+  // ambos
+  const [usuarioAtual, setUsuarioAtual] = useState([]);
 
   // Estados para Filtros
   const [filtroPaciente, setFiltroPaciente] = useState('');
@@ -32,7 +33,7 @@ export function DashboardSecretario() {
   const [pacientes, setPacientes] = useState([]); // pacientes do hospital atual
   const [todosPacientes, setTodosPacientes] = useState([]); // pacientes de todos os hospitais
   const [consultas, setConsultas] = useState([]); // consultas do id atual
-  const [todasConsultasHospital, setTodasConsultasHospital] = useState([]); // consultas do hospital
+  const [consultasHospital, setConsultasHospital] = useState([]); // consultas do hospital
   const [agenda, setAgenda] = useState([]); // agenda do medico atual
   
   const apiUrl = import.meta.env.VITE_BACKEND_URL; // url do back vindo de .env
@@ -44,6 +45,13 @@ export function DashboardSecretario() {
     "Mulher",
     "Outro",
     "Prefiro não informar",
+  ]
+
+  const STATUS = [
+    "AGENDADA",
+    "CONCLUIDA",
+    "REMARCADA",
+    "CANCELADA",
   ]
 
   // elemento sendo editado
@@ -76,6 +84,7 @@ export function DashboardSecretario() {
     data: "",
     horario: "",
     observacoes: "",
+    status: "",
   });
 
   // formulario da consulta em branco
@@ -85,6 +94,7 @@ export function DashboardSecretario() {
     data: "",
     horario: "",
     observacoes: "",
+    status: "",
   });
 
   // formulario de erros
@@ -136,13 +146,67 @@ export function DashboardSecretario() {
   }
 
   // valida formulario
-  function validarFormulario(tipo, editing) {
+  function validarFormulario(tipo, editing, agendaMedico) {
     const f = tipo === "paciente" ? formPaciente : formConsulta;
-    if(tipo === 'consulta') {
-      if(!f.medicoId?.trim()) return "O medico é obrigatório.";
-      if(!f.pacienteId.trim()) return "O paciente é obrigatório.";
-      if(!f.horario || f.horario.length < 5) return "Horário inválido. Formato 00:00";
+    if (tipo === "consulta") {
+      if (!f.medicoId?.trim()) return "O médico é obrigatório.";
+      if (!f.pacienteId.trim()) return "O paciente é obrigatório.";
+      if (!f.horario || f.horario.length < 5) return "Horário inválido. Formato 00:00";
       if (f.data.length !== 10) return "Data inválida. Formato 00/00/0000";
+      if (!f.status?.trim()) return "O stauts é obrigatório";
+      if (!editing && f.status != "AGENDADA") return "Status ao marcar tem que ser AGENDADA";
+      const DataHoraInicioISO = converterDataHoraParaISO(f.data, f.horario);
+      const medico = medicos.find(m => m.id === f.medicoId);
+      const medicoConsultaDuracao = medico?.duracaoConsulta;
+      const DataHoraFim = calcularHoraTermino(DataHoraInicioISO, medicoConsultaDuracao);
+      const DataHoraFimISO = converterDataHoraParaISO(f.data, DataHoraFim);
+      console.log("agendaMedico", agendaMedico)
+      if (agendaMedico.length == 0) {
+        return "Esse medico não possui agenda.";
+      }
+      const diaDaSemanaConsulta = new Date(DataHoraInicioISO).getDay();
+      const diaSemanaAgenda = ['DOMINGO', 'SEGUNDA', 'TERCA', 'QUARTA', 'QUINTA', 'SEXTA', 'SABADO'][diaDaSemanaConsulta];
+      const agendaDoDia = agendaMedico.filter( a => a.diaSemana === diaSemanaAgenda)
+      if (agendaDoDia.length == 0) {
+        return `O médico não tem expediente configurado para ${formatarDiaSemana(diaSemanaAgenda)}.`;
+      }
+      const inicioConsulta = f.horario;
+      const fimConsulta = DataHoraFim;
+      const inicioExpediente = agendaDoDia[0].horarioInicio;
+      const fimExpediente = agendaDoDia[0].horarioFim;
+      const inicioValido = compararHorarios(inicioConsulta, inicioExpediente) >= 0;
+      const fimValido = compararHorarios(fimConsulta, fimExpediente) <= 0;
+      if (!inicioValido || !fimValido) {
+        return `A consulta (${inicioConsulta} - ${fimConsulta}) deve estar dentro do expediente do médico (${inicioExpediente} - ${fimExpediente}).`;
+      }
+      const almocoInicio = agendaDoDia[0].almocoInicio;
+      const almocoFim = agendaDoDia[0].almocoFim;
+      if (almocoInicio && almocoFim) {
+        const inicioNoAlmoco = compararHorarios(inicioConsulta, almocoInicio) >= 0 && compararHorarios(inicioConsulta, almocoFim) < 0;
+        const fimNoAlmoco = compararHorarios(fimConsulta, almocoInicio) > 0 && compararHorarios(fimConsulta, almocoFim) <= 0;
+        const englobaAlmoco = compararHorarios(inicioConsulta, almocoInicio) < 0 && compararHorarios(fimConsulta, almocoFim) > 0;
+        if (inicioNoAlmoco || fimNoAlmoco || englobaAlmoco) {
+          return `O horário da consulta (${inicioConsulta} - ${fimConsulta}) entra em conflito com o horário de almoço do médico (${almocoInicio} - ${almocoFim}).`;
+        }
+      }
+      const consultasDoMedico = consultasHospital.filter(c => 
+        c.medicoId === f.medicoId && (editing ? c.id !== elementoOriginal.id : true)
+      );
+      const conflitoMedico = consultasDoMedico.some(c => 
+        dataHoraValida(DataHoraInicioISO, c.dataHoraInicio, c.dataHoraFim) || 
+        dataHoraValida(DataHoraFimISO, c.dataHoraInicio, c.dataHoraFim) ||
+        (new Date(c.dataHoraInicio) >= new Date(DataHoraInicioISO) && new Date(c.dataHoraInicio) < new Date(DataHoraFimISO))
+      );
+      if (conflitoMedico) return "Conflito de horário com outra consulta do médico.";
+      const consultasDoPaciente = consultasHospital.filter(c => 
+        c.pacienteId === f.pacienteId && (editing ? c.id !== elementoOriginal.id : true)
+      );
+      const conflitoPaciente = consultasDoPaciente.some(c => 
+        dataHoraValida(DataHoraInicioISO, c.dataHoraInicio, c.dataHoraFim) || 
+        dataHoraValida(DataHoraFimISO, c.dataHoraInicio, c.dataHoraFim) ||
+        (new Date(c.dataHoraInicio) >= new Date(DataHoraInicioISO) && new Date(c.dataHoraInicio) < new Date(DataHoraFimISO))
+      );
+      if (conflitoPaciente) return "Paciente já tem outra consulta agendada nesse horário.";
     }
     if (tipo === "paciente") {
       if (!f.nome.trim()) return "O nome é obrigatório.";
@@ -162,32 +226,81 @@ export function DashboardSecretario() {
     return null;
   }
 
+  // compara horarios
+  function compararHorarios(h1, h2) {
+    if (h1 === h2) return 0;
+    const [h1h, h1m] = h1.split(':').map(Number);
+    const [h2h, h2m] = h2.split(':').map(Number);
+    
+    if (h1h < h2h) return -1;
+    if (h1h > h2h) return 1;
+    if (h1m < h2m) return -1;
+    if (h1m > h2m) return 1;
+    return 0;
+  }
+
   // converte data para ISO
-  function converterDataParaISO(data, hora) {
+  function converterDataHoraParaISO(data, hora) {
     if (!data) return "";
     const [dia, mes, ano] = data.split('/');
     return `${ano}-${mes}-${dia}T${hora}:00Z`;
   }
 
   // converte ISO para data
-  function converterISOparaData(dataISO) {
-    if (!dataISO) return "";
-    const data = new Date(dataISO.split('T')[0]); 
+  function converterISOparaData(ISO) {
+    if (!ISO) return "";
+    const data = new Date(ISO.split('T')[0]); 
     const dia = String(data.getUTCDate()).padStart(2, '0');
     const mes = String(data.getUTCMonth() + 1).padStart(2, '0');
     const ano = data.getUTCFullYear();
     return `${dia}/${mes}/${ano}`;
   }
 
-  // Formata dia da semana para exibição
+  // converte ISO para hora
+  function converterISOparaHora(ISO) {
+    if (!ISO) return "";
+    const horario = ISO.split('T')[1]; 
+    const [horas, minutos] = horario.split(':');
+    return `${horas}:${minutos}`;
+  }
+
+  // calcular a hora do termino da consulta
+  function calcularHoraTermino(dataHoraInicio, duracaoConsulta) {
+    if (!dataHoraInicio || typeof duracaoConsulta !== 'number') {
+      return "";
+    }
+    const dataInicio = new Date(dataHoraInicio);
+    dataInicio.setTime(dataInicio.getTime() + duracaoConsulta * 60000);
+    const horas = String(dataInicio.getUTCHours()).padStart(2, '0');
+    const minutos = String(dataInicio.getUTCMinutes()).padStart(2, '0');
+    return `${horas}:${minutos}`;
+  }
+
+  // calcular a hora do termino da consulta
+  function dataHoraValida (dataAlvo, dataInicio, dataFim) {
+    const target = new Date(dataAlvo);
+    const start = new Date(dataInicio);
+    const end = new Date(dataFim);
+    return target >= start && target <= end;
+  };
+
+  // determina titulo modal consulta
+  function subtituloConsultas(dataConsulta){
+    if (!dataConsulta) {
+      return `Consultas de ${usuarioAtual.nome || usuarioAtual.usuario.nome}`
+    }
+    return `Consultas para ${new Date(dataConsulta).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`
+  }
+
+  // formata dia da semana para exibição
   function formatarDiaSemana(dia) {
     if(dia == "SEGUNDA") return "Segunda-Feira"
     if(dia == "TERCA") return "Terça-Feira"
     if(dia == "QUARTA") return "Quarta-Feira"
     if(dia == "QUINTA") return "Quinta-Feira"
     if(dia == "SEXTA") return "Sexta-Feira"
-    if(dia == "SABADO") return "Sabado"
-    if(dia == "DOMINGO") return "Segunda-Domingo"
+    if(dia == "SABADO") return "Sábado"
+    if(dia == "DOMINGO") return "Domingo"
   }
 
   // funções de filtro
@@ -229,7 +342,7 @@ export function DashboardSecretario() {
     carregarMedicos();
     carregarPacientes();
     carregarHospital();
-    carregarTodasConsultasHospital()
+    carregarConsultasHospital()
   }, []); //executa as funções ao inicializar a pagina
 
   // efeito para recarregar a tabela quando a data muda
@@ -298,7 +411,7 @@ export function DashboardSecretario() {
   }
 
   // carrega lista das consultas
-  async function carregarTodasConsultasHospital() {
+  async function carregarConsultasHospital() {
     try {
       const resposta = await fetch(`${apiUrl}/consultas`, {
         headers: {
@@ -311,18 +424,17 @@ export function DashboardSecretario() {
         return;
       }
       const lista = await resposta.json(); //le a response
-      setTodasConsultasHospital(lista)
-      console.log("consultas", todasConsultasHospital)
+      setConsultasHospital(lista)
     } catch (e) { console.error(e) }
   }
 
   function carregarConsultas(id, tipo){
     if (tipo == "medico") {
-      const filtradas = todasConsultasHospital.filter(c => c.medicoId == id);
+      const filtradas = consultasHospital.filter(c => c.medicoId == id);
       setConsultas(filtradas);
     }
     if (tipo == "paciente") {
-      const filtradas = todasConsultasHospital.filter(c => c.pacienteId == id);
+      const filtradas = consultasHospital.filter(c => c.pacienteId == id);
       setConsultas(filtradas);
     }
   }
@@ -347,6 +459,7 @@ export function DashboardSecretario() {
       }
       const lista = await resposta.json(); //le a response
       setAgenda(lista);
+      return lista;
     } catch (e) { console.error(e) }
   }
 
@@ -354,11 +467,10 @@ export function DashboardSecretario() {
   async function criarPaciente() {
     const body = {
       ...formPaciente,
-      dataNascimento: converterDataParaISO(formPaciente.dataNascimento, '00:00'),
+      dataNascimento: converterDataHoraParaISO(formPaciente.dataNascimento, '00:00'),
       cpf: removerFormatacao(formPaciente.cpf),
       telefone: removerFormatacao(formPaciente.telefone),
     };
-    console.log("body paciente", body)
     const resposta = await fetch(`${apiUrl}/pacientes`, {
       method: "POST",
       headers: {
@@ -380,10 +492,10 @@ export function DashboardSecretario() {
     const body = {
       medicoId: formConsulta.medicoId,
       pacienteId: formConsulta.pacienteId,
-      dataHoraInicio: converterDataParaISO(formConsulta.data, formConsulta.horario),
+      dataHoraInicio: converterDataHoraParaISO(formConsulta.data, formConsulta.horario),
       observacoes: formConsulta.observacoes,
     };
-    console.log("consulta body", body)
+    console.log("aqui")
     const resposta = await fetch(`${apiUrl}/consultas`, {
       method: "POST",
       headers: {
@@ -393,19 +505,10 @@ export function DashboardSecretario() {
       body: JSON.stringify(body),
     });
     if (!resposta.ok) {
-      // Tenta ler o corpo da resposta para uma mensagem de erro
-      let errorData;
-      try {
-        errorData = await resposta.json();
-      } catch (e) {
-        // Se a resposta não for JSON, usa o status
-        errorData = { message: `Erro ao criar consulta. Status: ${resposta.status} ${resposta.statusText}` };
-      }
-      
-      // Define o estado de erro para ser exibido no modal
-      setError(errorData.message || "Erro desconhecido ao criar consulta.");
+      alert("Erro em marcar consulta")
       return;
     }
+    await carregarConsultasHospital();
     limparFormularios();
     setShowModal(false);
   }
@@ -414,11 +517,10 @@ export function DashboardSecretario() {
     const pacienteId = elementoOriginal.id;
     const body = {
       ...formPaciente,
-      dataNascimento: converterDataParaISO(formPaciente.dataNascimento, '00:00'),
+      dataNascimento: converterDataHoraParaISO(formPaciente.dataNascimento, '00:00'),
       cpf: removerFormatacao(formPaciente.cpf),
       telefone: removerFormatacao(formPaciente.telefone),
     };
-    console.log("body paciente", body)
     const resposta = await fetch(`${apiUrl}/pacientes/${pacienteId}`, {
       method: "PATCH",
       headers: {
@@ -436,6 +538,34 @@ export function DashboardSecretario() {
     setShowModal(false);
   }
 
+  async function editarConsulta() {
+    const consultaId = elementoOriginal.id;
+    console.log("consultaId", consultaId)
+    const body = {
+      status: formConsulta.status,
+      medicoId: formConsulta.medicoId,
+      pacienteId: formConsulta.pacienteId,
+      dataHoraInicio: converterDataHoraParaISO(formConsulta.data, formConsulta.horario),
+      observacoes: formConsulta.observacoes,
+    };
+    console.log("body editarConsulta", body)
+    const resposta = await fetch(`${apiUrl}/consultas/${consultaId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    if (!resposta.ok) {
+      alert("Erro em editar consulta")
+      return;
+    }
+    await carregarPacientes();
+    limparFormularios();
+    setShowModal(false);
+  }
+
   // modal para novo cadastro
   const handleNew = (tipo) => {
     setEditingType(tipo);
@@ -446,6 +576,8 @@ export function DashboardSecretario() {
 
   // modal para editar cadastro
   const handleEdit = (tipo, elemento) => {
+    console.log("entro editar")
+    console.log("antes", elemento)
     setEditingType(tipo);
     setEditing(true);
     if(tipo == "paciente") {
@@ -457,8 +589,20 @@ export function DashboardSecretario() {
         genero: elemento.genero,
         dataNascimento: converterISOparaData(elemento.dataNascimento),
       });
-      setElementoOriginal(elemento)
+    }
+    console.log("passou aqui")
+    if(tipo == "consulta") {
+      setFormConsulta({
+        medicoId: elemento.medicoId,
+        pacienteId: elemento.pacienteId,
+        data: converterISOparaData(elemento.dataHoraInicio),
+        horario: converterISOparaHora(elemento.dataHoraInicio),
+        observacoes: elemento.observacoes,
+      });
     };
+    console.log("antes", elemento)
+    setElementoOriginal(elemento)
+    console.log("depois", elementoOriginal)
     setShowModal(tipo);
   };
 
@@ -468,7 +612,7 @@ export function DashboardSecretario() {
       ? `Editar ${editingType === 'paciente' ? 'Paciente' : 'Consulta'}`
       : title;
     return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]">
         <div className="absolute inset-0" onClick={() => { setShowModal(false); limparFormularios(); }}></div>
         <div
           className="relative bg-white rounded-2xl shadow-2xl p-6 w-[400px] max-h-[90vh] overflow-y-auto animate-fadeIn"
@@ -480,12 +624,18 @@ export function DashboardSecretario() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (editingType === "consulta") {
-                const erro = validarFormulario("consulta", editing);
+                const agendaMedico = await carregarAgenda(formConsulta.medicoId)
+                const erro = validarFormulario("consulta", editing, agendaMedico);
+                console.log("erro", erro)
                 if (erro) return setError(erro);
-                await criarConsulta();
+                if (editing) {
+                  await editarConsulta();
+                } else {
+                  await criarConsulta();
+                }
               }
               if (editingType === "paciente") {
-                const erro = validarFormulario("paciente", editing);
+                const erro = validarFormulario("paciente", editing, "");
                 if (erro) return setError(erro);
                 if (editing) {
                   await editarPaciente();
@@ -582,7 +732,7 @@ export function DashboardSecretario() {
         <div className="bg-[#215f5b] p-6 flex justify-between items-center text-white">
           <div>
             <h2 className="text-2xl font-bold flex items-center gap-2">
-              <Calendar className="h-6 w-6"/> Agenda Diária
+              <Calendar className="h-6 w-6"/> Consultas de {usuarioAtual.nome || usuarioAtual.usuario.nome}
             </h2>
             <p className="text-white/80 text-sm mt-1">Visualize todas as consultas do dia selecionado</p>
           </div>
@@ -594,48 +744,87 @@ export function DashboardSecretario() {
         {/* Corpo */}
         <div className="p-6 flex flex-col gap-6 overflow-y-auto">
           {/* Seletor de Data */}
-          <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
-            <label className="text-gray-700 font-semibold whitespace-nowrap">Selecione a data:</label>
-            <input 
-              type="date" 
-              value={dataConsulta}
-              onChange={(e) => setDataConsulta(e.target.value)}
-              className="border border-gray-300 rounded-lg p-2 w-full md:w-auto focus:ring-2 focus:ring-[#215f5b] outline-none"
-            />
+          <div className="flex flex-row">
+            <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
+              <label className="text-gray-700 font-semibold whitespace-nowrap">Selecione a data:</label>
+              <input 
+                type="date" 
+                value={dataConsulta}
+                onChange={(e) => setDataConsulta(e.target.value)}
+                className="border border-gray-300 rounded-lg p-2 w-full md:w-auto focus:ring-2 focus:ring-[#215f5b] outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
+              <button onClick={() => {setConsultasDoDia(consultas.filter(c => c.status === "AGENDADA")), setDataConsulta("")}}  className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                Ver todas as consultas
+              </button>
+            </div>
           </div>
+          
 
           {/* Tabela de Resultados */}
           <div className="flex-1">
-            <h3 className="text-lg font-bold text-gray-800 mb-3">Consultas para {new Date(dataConsulta).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</h3>
+            <h3 className="text-lg font-bold text-gray-800 mb-3">{subtituloConsultas(dataConsulta)}</h3>
             
             {consultasDoDia.length > 0 ? (
               <div className="border border-gray-200 rounded-xl overflow-hidden">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-gray-100 text-gray-600 uppercase text-xs font-bold">
                     <tr>
-                      <th className="p-4">Horário</th>
+                      <th className="p-4">Data/Horário</th>
                       <th className="p-4">Paciente</th>
                       <th className="p-4">Médico</th>
                       <th className="p-4">Status</th>
+                      <th className="p-4">Ação</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {consultasDoDia.map((c, i) => (
                       <tr key={i} className="hover:bg-gray-50 transition">
-                        <td className="p-4 font-mono text-[#215f5b] font-bold">
-                          {/* Tenta extrair a hora da data ISO ou usa o campo direto se for mock */}
-                          {c.dataHoraInicio ? new Date(c.dataHoraInicio).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit', timeZone: 'UTC'}) : c.horario}
+                        <td className="p-4 font-medium">
+                          <div className="flex flex-col">
+                            <p>
+                              {converterISOparaData(c.dataHoraInicio)}
+                            </p>
+                            <p>
+                              {converterISOparaHora(c.dataHoraInicio)} - {converterISOparaHora(c.dataHoraFim)}
+                            </p>
+                          </div>
                         </td>
-                        <td className="p-4 font-medium">{c.paciente?.nome}</td>
-                        <td className="p-4 text-gray-600">{c.medico?.usuario?.nome || "Não atribuído"}</td>
+                        <td className="p-4 font-medium">
+                          <div className="flex flex-col">
+                            <p>
+                              Nome: {pacientes.find(p => p.id === c.pacienteId)?.nome}
+                            </p>
+                            <p>
+                              CPF: {pacientes.find(p => p.id === c.pacienteId)?.cpf}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="p-4 font-medium">
+                          <div className="flex flex-col">
+                            <p>
+                              Nome: {medicos.find(m => m.id === c.medicoId)?.usuario.nome}
+                            </p>
+                            <p>
+                              Especialidade: {medicos.find(m => m.id === c.medicoId)?.especialidade}
+                            </p>
+                          </div>
+                        </td>
                         <td className="p-4">
                           <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                            c.status === 'Concluído' ? 'bg-green-100 text-green-700' : 
-                            c.status === 'Cancelado' ? 'bg-red-100 text-red-700' : 
+                            c.status === 'CONCLUIDA' ? 'bg-green-100 text-green-700' : 
+                            c.status === 'CANCELADA' ? 'bg-red-100 text-red-700' : 
+                            c.status === 'REMARCADA' ? 'bg-gray-300 text-gray-500' : 
                             'bg-blue-100 text-blue-700'
                           }`}>
-                            {c.status || 'Agendado'}
+                            {c.status}
                           </span>
+                        </td>
+                        <td className="p-4">
+                          <button onClick={() => handleEdit("consulta", c)} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                            Editar
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -645,7 +834,7 @@ export function DashboardSecretario() {
             ) : (
               <div className="flex flex-col items-center justify-center h-40 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-400">
                 <Calendar className="h-10 w-10 mb-2 opacity-20" />
-                <p>Nenhuma consulta agendada para este dia.</p>
+                <p>Nenhuma consulta agendada encontrada.</p>
               </div>
             )}
           </div>
@@ -664,7 +853,7 @@ export function DashboardSecretario() {
         <div className="bg-[#338b85] p-6 flex justify-between items-center text-white">
           <div>
             <h2 className="text-2xl font-bold flex items-center gap-2">
-              <Calendar className="h-6 w-6"/> Agenda de {medicoAgendaAtual?.usuario?.nome || "Médico"}
+              <Calendar className="h-6 w-6"/> Agenda de {usuarioAtual?.usuario?.nome || "Médico"}
             </h2>
             <p className="text-white/80 text-sm mt-1">Horários de disponibilidade cadastrados para este médico.</p>
           </div>
@@ -778,7 +967,7 @@ return (
 
             <div className="bg-white rounded-xl shadow-md p-4 flex flex-col items-center">
               <h3 className="text-sm text-gray-600">Consultas Agendadas</h3>
-              <p className="text-3xl font-semibold text-[#215f5b] mt-1">{todasConsultasHospital.length}</p>
+              <p className="text-3xl font-semibold text-[#215f5b] mt-1">{consultasHospital.length}</p>
             </div>
 
           </div>
@@ -853,12 +1042,12 @@ return (
                     <td className="p-2">{medico.especialidade}</td>
                     <td className="p-2 text-center">
                       <div className="flex items-center gap-2 p-1">
-                        <button onClick={async () => {setMedicoAgendaAtual(medico); await carregarAgenda(medico.id); setShowAgendaMedicoModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(medico); await carregarAgenda(medico.id); setShowAgendaMedicoModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Agenda
                         </button>
                       </div>
                       <div className="flex items-center gap-2 p-1">
-                        <button onClick={() => { carregarConsultas(medico.id, "medico"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(medico); await carregarConsultas(medico.id, "medico"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Consultas
                         </button>
                       </div>
@@ -911,7 +1100,7 @@ return (
                         <button onClick={() => handleEdit("paciente", paciente)} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Editar
                         </button>
-                        <button onClick={() => { carregarConsultas(paciente.id, "paciente"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(paciente); await carregarConsultas(paciente.id, "paciente"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Consultas
                         </button>
                       </div>
@@ -984,12 +1173,12 @@ return (
                     <td className="p-2">{medico.especialidade}</td>
                     <td className="p-2 text-center">
                       <div className="flex items-center gap-2 p-1">
-                        <button onClick={async () => {setMedicoAgendaAtual(medico); await carregarAgenda(medico.id); setShowAgendaMedicoModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(medico); await carregarAgenda(medico.id); setShowAgendaMedicoModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Agenda
                         </button>
                       </div>
                       <div className="flex items-center gap-2 p-1">
-                        <button onClick={() => { carregarConsultas(medico.id, "medico"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(medico); await carregarConsultas(medico.id, "medico"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Consultas
                         </button>
                       </div>
@@ -1053,7 +1242,7 @@ return (
                         </button>
                       </div>
                       <div className="flex items-center gap-2 p-1">
-                        <button onClick={() => { carregarConsultas(paciente.id, "paciente"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(paciente); await carregarConsultas(paciente.id, "paciente"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Consultas
                         </button>
                       </div>
@@ -1081,16 +1270,17 @@ return (
           { name: "data", type: "text", placeholder: "ex: 04/09/2000", label: "Data" },
           { name: "horario", type: "text", placeholder: "ex: 13:59", label: "Horario" },
           { name: "observacoes", type: "text", placeholder: "Detalhes", label: "Observações" },
+          { name: "status", type: "select", label:"Status:", options: STATUS },
         ])}
 
       {showModal === "paciente" &&
         renderModal("Cadastrar Paciente", [
-          { name: "nome", type: "text", placeholder: "ex: Pedro Santos Souza", label:"Nome:"},
-          { name: "email", type: "email", placeholder: "ex: exemplo@hospital.com", label: "E-mail:"},
-          { name: "telefone", type: "text", placeholder: "ex: (11) 7896-45321", label: "Telefone:"},
-          { name: "cpf", type: "text", placeholder: "ex: 123.456.789-00", label:"CPF:"},
-          { name: "genero", type: "select", label:"Gênero:", options: GENEROS},
-          { name: "dataNascimento", type: "text", placeholder: "ex: 04/09/2000", label: "Data de nascimento"}
+          { name: "nome", type: "text", placeholder: "ex: Pedro Santos Souza", label:"Nome:" },
+          { name: "email", type: "email", placeholder: "ex: exemplo@hospital.com", label: "E-mail:" },
+          { name: "telefone", type: "text", placeholder: "ex: (11) 7896-45321", label: "Telefone:" },
+          { name: "cpf", type: "text", placeholder: "ex: 123.456.789-00", label:"CPF:" },
+          { name: "genero", type: "select", label:"Gênero:", options: GENEROS },
+          { name: "dataNascimento", type: "text", placeholder: "ex: 04/09/2000", label: "Data de nascimento" }
         ])}
 
         {/* renderiza o Modal de consulta se estiver ativo */}

@@ -8,6 +8,16 @@ Content-Type: application/json
     "senha": "123456"
 }
 
+### 
+# @name loginMedico
+POST http://localhost:3333/auth/login
+Content-Type: application/json
+
+{
+    "email": "joao.silva@hospital.com",
+    "senha": "senha123"
+}
+
 
 
 ### 
@@ -55,3 +65,8 @@ Authorization: Bearer {{token_secretario}}
     "dataHoraInicio": "2025-11-24T09:15:00.000Z", 
     "observacoes": "Este deve falhar por conflito."
 }
+
+###
+@token_medico = {{loginMedico.response.body.access_token}}
+GET http://localhost:3333/consultas/por-medico/be3b0e6c-e498-481d-ae6a-b9f44dfb872f
+Authorization: Bearer {{token_medico}}
