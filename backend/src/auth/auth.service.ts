@@ -1,8 +1,8 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { UsuarioRepository } from "src/usuario/repositories/usuario.repository";
-import { LoginDto, LoginResponseDto } from "./dto/auth.dto";
+import { UsuarioRepository } from 'src/usuario/repositories/usuario.repository';
+import { LoginDto, LoginResponseDto } from './dto/auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -14,32 +14,38 @@ export class AuthService {
   async login(loginDto: LoginDto): Promise<LoginResponseDto> {
     const { email, senha } = loginDto;
 
-    // 1. Buscar usuário pelo email
     const usuario = await this.usuarioRepository.buscarPorEmail(email);
     if (!usuario) {
       throw new UnauthorizedException('Email ou senha inválidos.');
     }
 
-    // 2. Verificar se o usuário está ativo
     if (!usuario.ativo) {
-      throw new UnauthorizedException('Usuário inativo. Contate o administrador.');
+      throw new UnauthorizedException(
+        'Usuário inativo. Contate o administrador.',
+      );
     }
 
-    // 3. Comparar senha fornecida com a senha hash no banco
     const senhaValida = await bcrypt.compare(senha, usuario.senha);
     if (!senhaValida) {
       throw new UnauthorizedException('Email ou senha inválidos.');
     }
 
-    // 4. Gerar token JWT
+    const perfil = await this.usuarioRepository.buscarPerfilId(
+      usuario.id,
+      usuario.cargo,
+    );
+
+    const perfilId = perfil?.id || null;
+
     const payload = {
       sub: usuario.id,
       email: usuario.email,
-      cargo: usuario.cargo
+      cargo: usuario.cargo,
+      hospitalId: usuario.hospitalId,
+      perfilId: perfilId,
     };
     const access_token = this.jwtService.sign(payload);
 
-    // 5. Retornar resposta sem a senha
     return {
       access_token,
       user: {
@@ -48,15 +54,15 @@ export class AuthService {
         email: usuario.email,
         cargo: usuario.cargo,
         hospitalId: usuario.hospitalId,
+        perfilId: perfilId,
       },
     };
   }
 
-  
   async validateUser(payload: any) {
     const usuario = await this.usuarioRepository.buscarPorEmail(payload.email);
     if (usuario && usuario.ativo) {
-      const { senha, ...result } = usuario;
+      const { senha: _senha, ...result } = usuario;
       return result;
     }
     return null;

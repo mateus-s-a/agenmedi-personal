@@ -1,28 +1,15 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { UsuarioService } from '../usuario.service';
-import { UsuarioRepository } from '../repositories/usuario.repository';
-import { MockUsuarioRepository } from '../repositories/mock-usuario.repository';
+import { InMemoryUsuarioRepository } from '../repositories/in-memory-usuario.repository';
 import { CreateMedicoDto } from '../dtos/medico.dto';
 import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
 
 describe('UsuarioService', () => {
   let service: UsuarioService;
-  let repository: MockUsuarioRepository;
+  let repository: InMemoryUsuarioRepository;
 
   beforeEach(async () => {
-    repository = new MockUsuarioRepository();
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        UsuarioService,
-        {
-          provide: UsuarioRepository,
-          useValue: repository,
-        },
-      ],
-    }).compile();
-
-    service = module.get<UsuarioService>(UsuarioService);
+    repository = new InMemoryUsuarioRepository();
+    service = new UsuarioService(repository);
   });
 
   afterEach(() => {

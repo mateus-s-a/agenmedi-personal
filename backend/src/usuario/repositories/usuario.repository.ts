@@ -16,7 +16,7 @@ export type CreateMedicoInput = {
   crm: string;
   valorConsulta?: number;
   duracaoConsulta?: number;
-  especialidadeId?: string;
+  especialidade?: string;
 };
 
 export type MedicoWithUser = {
@@ -24,9 +24,13 @@ export type MedicoWithUser = {
   crm: string;
   valorConsulta: number | null;
   duracaoConsulta: number | null;
-  especialidadeId?: string | null;
+  especialidade: string | null;
   usuarioId: string;
   usuario: Usuario;
+};
+
+export type PerfilId = {
+  id: string;
 };
 
 export abstract class UsuarioRepository {
@@ -54,14 +58,25 @@ export abstract class UsuarioRepository {
   abstract buscarPorEmail(email: string): Promise<Usuario | null>;
   abstract buscarPorCrm(crm: string): Promise<MedicoWithUser | null>;
 
-  abstract obterUsuarios(): Promise<Usuario[]>;
-
-  abstract obterUsuariosPorCargo(cargo: Cargo): Promise<Usuario[]>;
-
-  abstract deletarUsuario(
+  abstract buscarPerfilId(
     usuarioId: string,
-    tx?: Prisma.TransactionClient
-  ): Promise<void>;
+    cargo: Cargo,
+  ): Promise<PerfilId | null>;
 
-  abstract buscarPorId(usuarioId: string): Promise<Usuario | null>;
+  abstract obterUsuarios(hospitalId: string): Promise<Usuario[]>;
+
+  abstract obterUsuariosPorCargo(
+    cargo: Cargo,
+    hospitalId: string,
+  ): Promise<Usuario[]>;
+
+  abstract obterMedicosComDetalhes(
+    hospitalId: string,
+  ): Promise<MedicoWithUser[]>;
+
+  abstract buscarMedicoPorIdComDetalhes(
+    id: string,
+  ): Promise<MedicoWithUser | null>;
+
+  abstract deletarUsuario(id: string): Promise<void>;
 }

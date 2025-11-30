@@ -9,7 +9,7 @@ export class InMemoryHospitalRepository implements HospitalRepository {
   async criarHospital(data: CreateHospitalInput): Promise<Hospital> {
     const novoHospital: Hospital = {
       ...data,
-      id: String(this.items.length + 1),
+      id: `hosp-${String(this.items.length + 1)}`,
       criadoEm: new Date(),
       atualizadoEm: new Date(),
     };
@@ -18,7 +18,15 @@ export class InMemoryHospitalRepository implements HospitalRepository {
     return novoHospital;
   }
 
+  async obterHospitalPorId(id: string): Promise<Hospital | null> {
+    return this.items.find((h) => h.id === id) || null;
+  }
+
   async buscarPorEmail(email: string): Promise<Hospital | null> {
-    return this.items.find((item) => item.email === email) || null;
+    return this.items.find((h) => h.email === email) || null;
+  }
+
+  limpar(): void {
+    this.items = [];
   }
 }

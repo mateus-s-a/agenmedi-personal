@@ -6,6 +6,7 @@ import {
   CreateUsuarioInput,
   CreateMedicoInput,
   MedicoWithUser,
+  PerfilId,
 } from './usuario.repository';
 
 @Injectable()
@@ -65,78 +66,68 @@ export class PrismaUsuarioRepository extends UsuarioRepository {
     });
   }
 
-  async obterUsuarios(): Promise<Usuario[]> {
-    return this.prisma.usuario.findMany();
-  }
-
-  async obterUsuariosPorCargo(cargo: Cargo): Promise<Usuario[]> {
-    return this.prisma.usuario.findMany({
-      where: { cargo },
-    });
-  }
-
-  async buscarPorId(usuarioId: string): Promise<Usuario | null> {
-    return this.prisma.usuario.findUnique({
-      where: { id: usuarioId },
-    });
-  }
-
-  async deletarUsuario(
+  async buscarPerfilId(
     usuarioId: string,
-    tx?: Prisma.TransactionClient,
-  ): Promise<void> {
-    const client = tx ?? this.prisma;
+    cargo: Cargo,
+  ): Promise<PerfilId | null> {
+    const client = this.prisma;
+    let perfil: { id: string } | null = null;
 
-    const usuario = await client.usuario.findUnique({
-      where: { id: usuarioId },
-    });
-
-    if (!usuario) return;
-
-    // Deleta registros relacionados manualmente
-    if (usuario.cargo === 'MEDICO') {
-      await client.consulta.deleteMany({
-        where: { medicoId: usuarioId },
+    if (cargo === Cargo.SECRETARIO) {
+      perfil = await client.secretario.findUnique({
+        where: { usuarioId },
+        select: { id: true },
       });
-
-      await client.agendaConfig.deleteMany({
-        where: { 
-          medico: {
-            usuarioId: usuarioId
-          }
-        },
+    } else if (cargo === Cargo.MEDICO) {
+      perfil = await client.medico.findUnique({
+        where: { usuarioId },
+        select: { id: true },
       });
-
-      await client.medico.delete({
-        where: { usuarioId: usuarioId },
-      });
-    } else if (usuario.cargo === 'SECRETARIO') {
-      // Atualizar consultas para remover referência ao secretário
-      await client.consulta.updateMany({
-        where: { agendadoPorId: usuarioId },
-        data: { agendadoPorId: null },
-      });
-
-      // Atualizar pacientes para remover referência ao secretário
-      await client.paciente.updateMany({
-        where: { cadastradoPorSecretarioId: usuarioId },
-        data: { cadastradoPorSecretarioId: null },
-      });
-
-      // Deletar o registro de secretário
-      await client.secretario.delete({
-        where: { usuarioId: usuarioId },
-      });
-    } else if (usuario.cargo === 'DIRETOR') {
-      // Deletar o registro de diretor
-      await client.diretor.delete({
-        where: { usuarioId: usuarioId },
+    } else if (cargo === Cargo.DIRETOR) {
+      perfil = await client.diretor.findUnique({
+        where: { usuarioId },
+        select: { id: true },
       });
     }
 
-    // Finalmente, deletar o usuário
-    await client.usuario.delete({
-      where: { id: usuarioId },
+    if (perfil) {
+      return { id: perfil.id };
+    }
+    return null;
+  }
+
+  async obterUsuarios(hospitalId: string): Promise<Usuario[]> {
+    return this.prisma.usuario.findMany({
+      where: { hospitalId },
+    });
+  }
+
+  async obterUsuariosPorCargo(
+    cargo: Cargo,
+    hospitalId: string,
+  ): Promise<Usuario[]> {
+    return this.prisma.usuario.findMany({
+      where: { cargo, hospitalId },
+    });
+  }
+
+  async obterMedicosComDetalhes(hospitalId: string): Promise<MedicoWithUser[]> {
+    return this.prisma.medico.findMany({
+      include: { usuario: true },
+      where: { usuario: { cargo: Cargo.MEDICO, hospitalId } },
+    });
+  }
+
+  buscarMedicoPorIdComDetalhes(id: string): Promise<MedicoWithUser | null> {
+    return this.prisma.medico.findUnique({
+      where: { id },
+      include: { usuario: true },
+    });
+  }
+
+  async deletarUsuario(id: string): Promise<void> {
+    await this.prisma.usuario.delete({
+      where: { id },
     });
   }
 }

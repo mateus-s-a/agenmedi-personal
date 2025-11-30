@@ -1,7 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import { Home } from './pages/Home'
-import { HomePaciente } from './pages/HomePaciente'
-import { HomeCliente } from './pages/HomeCliente'
 import { Cadastro } from './pages/Cadastro'
 import { Login } from './pages/Login'
 import { DashboardDiretor} from './pages/DashboardDiretor'
@@ -13,8 +11,6 @@ function App() {
     <Router>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/home-paciente" element={<HomePaciente />} />
-        <Route path="/home-cliente" element={<HomeCliente />} />
         <Route path="/cadastro" element={<Cadastro />} />
         <Route path="/login" element={<Login />} />
         <Route path="/dashboard-diretor" element={<DashboardDiretor />} />

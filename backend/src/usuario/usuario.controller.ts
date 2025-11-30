@@ -6,9 +6,9 @@ import {
   HttpStatus,
   UseGuards,
   Get,
+  Req,
   Delete,
   Param,
-  Request,
 } from '@nestjs/common';
 import { UsuarioService } from './usuario.service';
 import { CreateDiretorDto } from './dtos/diretor.dto';
@@ -17,8 +17,6 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiTags,
-  ApiNotFoundResponse,
-  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import { UsuarioResponseDto, UsuariosResponseDto } from './dtos/usuario.dto';
 import { CreateSecretarioDto } from './dtos/secretario.dto';
@@ -26,7 +24,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { Cargo } from '@prisma/client';
-import { CreateMedicoDto } from './dtos/medico.dto';
+import { CreateMedicoDto, MedicoResponseDto } from './dtos/medico.dto';
 
 @ApiTags('Usuários')
 @Controller('usuarios')
@@ -78,8 +76,9 @@ export class UsuarioController {
   @Roles(Cargo.DIRETOR)
   @HttpCode(HttpStatus.OK)
   @Get()
-  async obterUsuarios() {
-    return this.usuarioService.obterUsuarios();
+  async obterUsuarios(@Req() req: any) {
+    const hospitalId = req.user.hospitalId;
+    return this.usuarioService.obterUsuarios(hospitalId);
   }
 
   @ApiOkResponse({
@@ -90,8 +89,9 @@ export class UsuarioController {
   @Roles(Cargo.DIRETOR)
   @HttpCode(HttpStatus.OK)
   @Get('/diretores')
-  async obterDiretores() {
-    return this.usuarioService.obterDiretores();
+  async obterDiretores(@Req() req: any) {
+    const hospitalId = req.user.hospitalId;
+    return this.usuarioService.obterDiretores(hospitalId);
   }
 
   @ApiOkResponse({
@@ -102,36 +102,29 @@ export class UsuarioController {
   @Roles(Cargo.DIRETOR, Cargo.SECRETARIO)
   @HttpCode(HttpStatus.OK)
   @Get('/secretarios')
-  async obterSecretarios() {
-    return this.usuarioService.obterSecretarios();
+  async obterSecretarios(@Req() req: any) {
+    const hospitalId = req.user.hospitalId;
+    return this.usuarioService.obterSecretarios(hospitalId);
   }
 
   @ApiOkResponse({
     description: 'Lista todos os usuários com cargo de Médico.',
-    type: [UsuariosResponseDto],
+    type: [MedicoResponseDto],
   })
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Cargo.DIRETOR, Cargo.SECRETARIO)
   @HttpCode(HttpStatus.OK)
   @Get('/medicos')
-  async obterMedicos() {
-    return this.usuarioService.obterMedicos();
+  async obterMedicos(@Req() req: any) {
+    const hospitalId = req.user.hospitalId;
+    return this.usuarioService.obterMedicos(hospitalId);
   }
 
-  @ApiOkResponse({
-    description: 'Usuário deletado com sucesso.',
-  })
-  @ApiNotFoundResponse({ description: 'Usuário não encontrado.' })
-  @ApiForbiddenResponse({ description: 'Operação não permitida.' })
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles(Cargo.DIRETOR, Cargo.SECRETARIO)
-  @HttpCode(HttpStatus.OK)
   @Delete(':id')
-  async deletarUsuario(
-    @Param('id') usuarioId: string,
-    @Request() req: any,
-  ) {
-    const cargoSolicitante = req.user.cargo;
-    return this.usuarioService.deletarUsuario(usuarioId, cargoSolicitante);
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Cargo.DIRETOR)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deletarUsuario(@Param('id') id: string) {
+    await this.usuarioService.deletarUsuario(id);
   }
 }

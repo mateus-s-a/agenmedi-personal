@@ -12,3 +12,18 @@ Content-Type: application/json
     "email": "hospital@gmail.com",
     "cnpj": "12.345.678/0001-90"
 }
+
+###
+# @name loginDiretor
+POST http://localhost:3333/auth/login
+Content-Type: application/json
+
+{
+    "email": "diretor@gmail.com",
+    "senha": "123456"
+}
+
+###
+@diretor_token = {{loginDiretor.response.body.access_token}}
+GET http://localhost:3333/hospitais/meu-hospital
+Authorization: Bearer {{diretor_token}} 

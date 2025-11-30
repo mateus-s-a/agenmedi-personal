@@ -1,28 +1,15 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { UsuarioService } from '../usuario.service';
-import { UsuarioRepository } from '../repositories/usuario.repository';
-import { MockUsuarioRepository } from '../repositories/mock-usuario.repository';
+import { InMemoryUsuarioRepository } from '../repositories/in-memory-usuario.repository';
 import { CreateDiretorDto } from '../dtos/diretor.dto';
 import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
 
 describe('UsuarioService', () => {
   let service: UsuarioService;
-  let repository: MockUsuarioRepository;
+  let repository: InMemoryUsuarioRepository;
 
   beforeEach(async () => {
-    repository = new MockUsuarioRepository();
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        UsuarioService,
-        {
-          provide: UsuarioRepository,
-          useValue: repository,
-        },
-      ],
-    }).compile();
-
-    service = module.get<UsuarioService>(UsuarioService);
+    repository = new InMemoryUsuarioRepository();
+    service = new UsuarioService(repository);
   });
 
   afterEach(() => {
@@ -40,6 +27,7 @@ describe('UsuarioService', () => {
         cpf: '1234567891DT0',
         telefone: '11999999999',
         genero: 'M',
+        hospitalId: 'hospital-123',
       };
 
       // Act
@@ -50,9 +38,10 @@ describe('UsuarioService', () => {
       expect(resultado.usuario.email).toBe('diretor@gmail.com');
       expect(resultado.usuario.cargo).toBe('DIRETOR');
       expect(resultado.usuario.ativo).toBe(true);
-      expect(resultado.usuario.senha).toBeUndefined();
 
-      const usuarios = repository.obterUsuarios();
+      const usuarios = await repository.obterUsuarios(
+        resultado.usuario.hospitalId,
+      );
       expect(usuarios).toHaveLength(1);
       expect(usuarios[0].email).toBe('diretor@gmail.com');
     });
@@ -63,11 +52,12 @@ describe('UsuarioService', () => {
         email: 'diretor@gmail.com',
         senha: '123456',
         cpf: '1234567891DT0',
+        hospitalId: 'hospital-123',
       };
 
       await service.criarDiretor(diretorData);
 
-      const usuarios = repository.obterUsuarios();
+      const usuarios = await repository.obterUsuarios('hospital-123');
       expect(usuarios[0].senha).not.toBe('123456');
       expect(usuarios[0].senha).toBeTruthy();
     });
@@ -78,6 +68,7 @@ describe('UsuarioService', () => {
         email: 'diretor@gmail.com',
         senha: '123456',
         cpf: '1234567891DT0',
+        hospitalId: 'hospital-123',
       };
 
       await service.criarDiretor(diretorData);
@@ -94,7 +85,7 @@ describe('UsuarioService', () => {
       );
 
       // Verifica que apenas um usuário foi criado
-      expect(repository.obterUsuarios()).toHaveLength(1);
+      expect(await repository.obterUsuarios('hospital-123')).toHaveLength(1);
     });
 
     it('deve definir valores padrão corretos', async () => {

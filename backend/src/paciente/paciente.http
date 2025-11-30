@@ -1,0 +1,57 @@
+# @name loginSecretario
+POST http://localhost:3333/auth/login
+Content-Type: application/json
+
+{
+    "email": "anajulia.secretaria@gmail.com",
+    "senha": "123456"
+}
+
+### 
+# @name loginMedico
+POST http://localhost:3333/auth/login
+Content-Type: application/json
+
+{
+    "email": "joao.silva@hospital.com",
+    "senha": "senha123"
+}
+
+
+
+### 
+@secretario_token = {{loginSecretario.response.body.access_token}}
+POST http://localhost:3333/pacientes
+Content-Type: application/json
+Authorization: Bearer {{secretario_token}}
+
+{
+    "nome": "João Carlos de Oliveira",
+    "email": "joao.carlos@paciente.com",
+    "cpf": "55566677788",
+    "telefone": "62987654321",
+    "genero": "M",
+    "dataNascimento": "1990-05-15T00:00:00.000Z"
+}
+
+### 
+PATCH  http://localhost:3333/pacientes/a4ffc358-e850-4693-9797-2077ea3bd0a7
+Content-Type: application/json
+Authorization: Bearer {{secretario_token}}
+
+{
+    "nome": "João Carlos de Carvalho"
+}
+
+###
+GET http://localhost:3333/pacientes
+Authorization: Bearer {{secretario_token}}
+
+###
+GET http://localhost:3333/pacientes/buscar-por-cpf?cpf=55566677788
+Authorization: Bearer {{secretario_token}}
+
+###
+@medico_token = {{loginMedico.response.body.access_token}}
+GET http://localhost:3333/pacientes
+Authorization: Bearer {{medico_token}}

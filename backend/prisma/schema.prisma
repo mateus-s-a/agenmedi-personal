@@ -72,7 +72,9 @@ model Hospital {
   email    String @unique
   cnpj     String
 
-  usuarios Usuario[]
+  usuarios  Usuario[]
+  pacientes Paciente[]
+  consultas Consulta[]
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -84,7 +86,7 @@ model Medico {
   id        String  @id @default(uuid())
   crm       String  @unique
   usuarioId String  @unique @map("usuario_id")
-  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   valorConsulta   Float? @default(0.0) @map("valor_consulta")
   duracaoConsulta Int?   @default(30) @map("duracao_consulta") // Duração padrão em minutos
@@ -100,7 +102,7 @@ model Medico {
 model Secretario {
   id        String  @id @default(uuid())
   usuarioId String  @unique @map("usuario_id")
-  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   pacientes Paciente[]
 
@@ -112,7 +114,7 @@ model Secretario {
 model Diretor {
   id        String  @id @default(uuid())
   usuarioId String  @unique @map("usuario_id")
-  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@map("diretores")
 }
@@ -121,7 +123,7 @@ model Paciente {
   id       String  @id @default(uuid())
   nome     String
   email    String  @unique
-  cpf      String
+  cpf      String  @unique
   telefone String?
   genero   String?
 
@@ -132,6 +134,8 @@ model Paciente {
 
   dataNascimento DateTime? @map("data_nascimento")
   dataCadastro   DateTime  @default(now()) @map("data_cadastro")
+  hospital       Hospital? @relation(fields: [hospitalId], references: [id])
+  hospitalId     String?
 
   @@map("pacientes")
 }
@@ -173,8 +177,10 @@ model Consulta {
   agendadoPorId String?     @map("agendado_por_id")
   secretario    Secretario? @relation(fields: [agendadoPorId], references: [id])
 
-  criadoEm     DateTime @default(now()) @map("criado_em")
-  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em")
+  hospital     Hospital? @relation(fields: [hospitalId], references: [id])
+  hospitalId   String?
 
   @@map("consultas")
 }

@@ -27,4 +27,17 @@ export class HospitalService {
 
     return { hospital };
   }
+
+  async obterHospitalPorEmail(email: string) {
+    if (!email) {
+      return null;
+    }
+    const hospital = await this.hospitalRepository.buscarPorEmail(email);
+    return { hospital };
+  }
+
+  async obterHospitalPorId(id: string) {
+    const hospital = await this.hospitalRepository.obterHospitalPorId(id);
+    return { hospital };
+  }
 }

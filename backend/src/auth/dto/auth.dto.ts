@@ -18,5 +18,6 @@ export class LoginResponseDto {
     email: string;
     cargo: string;
     hospitalId?: string;
+    perfilId?: string | null;
   };
 }

@@ -16,5 +16,8 @@ export abstract class HospitalRepository {
     data: CreateHospitalInput,
     tx?: any,
   ): Promise<Hospital>;
+
   abstract buscarPorEmail(email: string): Promise<Hospital | null>;
+
+  abstract obterHospitalPorId(id: string): Promise<Hospital | null>;
 }

@@ -3,7 +3,6 @@ import { AuthService } from './auth.service';
 import { LoginDto, LoginResponseDto } from './dto/auth.dto';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
-
 @ApiTags('Autenticação')
 @Controller('auth')
 export class AuthController {
@@ -15,11 +14,11 @@ export class AuthController {
   @ApiResponse({
     status: 200,
     description: 'Usuário autenticado com sucesso.',
-    type: LoginResponseDto
+    type: LoginResponseDto,
   })
   @ApiResponse({
     status: 401,
-    description: 'Credenciais inválidas.'
+    description: 'Credenciais inválidas.',
   })
   async login(@Body() loginDto: LoginDto): Promise<LoginResponseDto> {
     return this.authService.login(loginDto);

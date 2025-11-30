@@ -21,7 +21,9 @@ Content-Type: application/json
     "senha": "123456"
 }
 
+
 ###
+
 # Criar Secretário
 @token = {{loginDiretor.response.body.access_token}}
 
@@ -47,18 +49,16 @@ GET http://localhost:3333/usuarios/diretores
 Authorization: Bearer {{token}}
 
 ###
-# @name listarSecretarios
 GET http://localhost:3333/usuarios/secretarios
 Authorization: Bearer {{token}}
 
 ###
-# @name listarMedicos
 GET http://localhost:3333/usuarios/medicos
 Authorization: Bearer {{token}}
 
-###
-# Criar Médico
-# @name criarMedico
+
+
+### Criar Médico
 POST http://localhost:3333/usuarios/medico
 Content-Type: application/json
 Authorization: Bearer {{token}}
@@ -71,62 +71,11 @@ Authorization: Bearer {{token}}
     "telefone": "11999999999",
     "genero": "M",
     "crm": "CRM-SP-123456",
+    "especialidade": "Cardiologia",
     "valorConsulta": 150.00,
     "duracaoConsulta": 30
 }
 
-###
-# ========================================
-# DELETAR USUÁRIOS
-# ========================================
-
-### OPÇÃO 1: Deletar com UUID manual (Cole o UUID obtido das listagens acima)
-@usuarioIdParaDeletar = a825cb7f-97da-490e-9851-609131e1e66f
-DELETE http://localhost:3333/usuarios/{{usuarioIdParaDeletar}}
+### deletar usuario
+DELETE http://localhost:3333/usuarios/27ef776e-7ae6-4a94-8122-93e33163f7b5
 Authorization: Bearer {{token}}
-
-###
-### OPÇÃO 2: Deletar o primeiro secretário da lista automaticamente
-@secretarioId = {{listarSecretarios.response.body.0.id}}
-DELETE http://localhost:3333/usuarios/{{secretarioId}}
-Authorization: Bearer {{token}}
-
-###
-### OPÇÃO 3: Deletar o primeiro médico da lista automaticamente
-@medicoId = {{listarMedicos.response.body.0.id}}
-DELETE http://localhost:3333/usuarios/{{medicoId}}
-Authorization: Bearer {{token}}
-
-###
-# ========================================
-# TESTE COMO SECRETÁRIO
-# ========================================
-
-### Login como Secretário
-# @name loginSecretario
-POST http://localhost:3333/auth/login
-Content-Type: application/json
-
-{
-    "email": "anajulia.secretaria@gmail.com",
-    "senha": "123456"
-}
-
-###
-@tokenSecretario = {{loginSecretario.response.body.access_token}}
-
-# @name listarMedicosSecretario
-GET http://localhost:3333/usuarios/medicos
-Authorization: Bearer {{tokenSecretario}}
-
-###
-### Deletar médico como Secretário
-@medicoIdSecretario = {{listarMedicosSecretario.response.body.0.id}}
-DELETE http://localhost:3333/usuarios/{{medicoIdSecretario}}
-Authorization: Bearer {{tokenSecretario}}
-
-###
-### TESTE DE ERRO: Secretário tentando deletar Secretário (deve falhar)
-@secretarioIdTeste = {{listarSecretarios.response.body.0.id}}
-DELETE http://localhost:3333/usuarios/{{secretarioIdTeste}}
-Authorization: Bearer {{tokenSecretario}}

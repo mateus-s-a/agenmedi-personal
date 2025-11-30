@@ -1,0 +1,57 @@
+### 1. LOGIN: Obter Token do SECRETÁRIO
+# @name loginSecretario
+POST http://localhost:3333/auth/login
+Content-Type: application/json
+
+{
+    "email": "anajulia.secretaria@gmail.com",
+    "senha": "123456"
+}
+
+
+
+### 
+@token_secretario = {{loginSecretario.response.body.access_token}}
+# @name createPaciente
+POST http://localhost:3333/pacientes
+Content-Type: application/json
+Authorization: Bearer {{token_secretario}}
+
+{
+    "nome": "Paciente Consulta Teste",
+    "email": "paciente.test.new@consulta.com",
+    "cpf": "11122233344",
+    "dataNascimento": "1995-10-10T00:00:00.000Z"
+}
+
+
+
+### 
+@id_paciente = {{createPaciente.response.body.paciente.id}}
+
+# @name agendamento_sucesso
+POST http://localhost:3333/consultas
+Content-Type: application/json
+Authorization: Bearer {{token_secretario}}
+
+{
+    "medicoId": "be3b0e6c-e498-481d-ae6a-b9f44dfb872f", 
+    "pacienteId": "{{id_paciente}}",
+    "dataHoraInicio": "2025-11-24T09:00:00.000Z", 
+    "observacoes": "Agendamento de rotina."
+}
+
+
+
+### 
+@id_consulta_valida = {{agendamento_sucesso.response.body.consulta.id}}
+POST http://localhost:3333/consultas
+Content-Type: application/json
+Authorization: Bearer {{token_secretario}}
+
+{
+    "medicoId": "be3b0e6c-e498-481d-ae6a-b9f44dfb872f", 
+    "pacienteId": "{{id_paciente}}",
+    "dataHoraInicio": "2025-11-24T09:15:00.000Z", 
+    "observacoes": "Este deve falhar por conflito."
+}

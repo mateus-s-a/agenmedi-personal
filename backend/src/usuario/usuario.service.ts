@@ -2,13 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { UsuarioRepository } from './repositories/usuario.repository';
 import { CreateDiretorDto } from './dtos/diretor.dto';
 import { CreateMedicoDto } from './dtos/medico.dto';
-import { CreateSecretarioDto } from './dtos/secretario.dto';
 import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
-import { CrmJaExisteError } from 'src/erros/crm-ja-existe.error';
-import { UsuarioNaoEncontradoError } from 'src/erros/usuario-nao-encontrado.error';
-import { OperacaoNaoPermitidaError } from 'src/erros/operacao-nao-permitida.error';
 import * as bcrypt from 'bcryptjs';
 import { Cargo, Prisma, Usuario } from '@prisma/client';
+import { CreateSecretarioDto } from './dtos/secretario.dto';
+import { CrmJaExisteError } from 'src/erros/crm-ja-existe.error';
 
 @Injectable()
 export class UsuarioService {
@@ -54,9 +52,7 @@ export class UsuarioService {
       throw new UsuarioJaExisteError();
     }
 
-    const crmExiste = await this.usuarioRepository.buscarPorCrm(
-      medico.crm
-    );
+    const crmExiste = await this.usuarioRepository.buscarPorCrm(medico.crm);
     if (crmExiste) {
       throw new CrmJaExisteError();
     }
@@ -67,7 +63,7 @@ export class UsuarioService {
       crm,
       valorConsulta,
       duracaoConsulta,
-      especialidadeId,
+      especialidade,
       ...dadosUsuario
     } = medico;
 
@@ -78,17 +74,18 @@ export class UsuarioService {
         cargo: 'MEDICO',
         ativo: true,
       },
-      tx
+      tx,
     );
 
-    await this.usuarioRepository.criarMedico(usuario.id,
+    await this.usuarioRepository.criarMedico(
+      usuario.id,
       {
         crm,
         valorConsulta: valorConsulta || 0.0,
         duracaoConsulta: duracaoConsulta || 30,
-        especialidadeId,
+        especialidade,
       },
-      tx
+      tx,
     );
 
     const { senha: _senha, ...usuarioCriado } = usuario;
@@ -121,63 +118,42 @@ export class UsuarioService {
     return { usuario: usuarioCriado };
   }
 
-  async obterUsuarios() {
-    const usuarios = await this.usuarioRepository.obterUsuarios();
+  async obterUsuarios(hospitalId: string) {
+    const usuarios = await this.usuarioRepository.obterUsuarios(hospitalId);
     return usuarios.map((usuario) => this.stripSenha(usuario));
   }
 
-  async obterSecretarios() {
+  async obterSecretarios(hospitalId: string) {
     const usuarios = await this.usuarioRepository.obterUsuariosPorCargo(
       Cargo.SECRETARIO,
+      hospitalId,
     );
     return usuarios.map((usuario) => this.stripSenha(usuario));
   }
 
-  async obterDiretores() {
+  async obterDiretores(hospitalId: string) {
     const usuarios = await this.usuarioRepository.obterUsuariosPorCargo(
       Cargo.DIRETOR,
+      hospitalId,
     );
     return usuarios.map((usuario) => this.stripSenha(usuario));
   }
 
-  async obterMedicos() {
-    const usuarios = await this.usuarioRepository.obterUsuariosPorCargo(
-      Cargo.MEDICO,
-    );
-    return usuarios.map((usuario) => this.stripSenha(usuario));
+  async obterMedicos(hospitalId: string) {
+    const medicosComUsuario =
+      await this.usuarioRepository.obterMedicosComDetalhes(hospitalId);
+
+    return medicosComUsuario.map((medico) => {
+      const usuarioLimpo = this.stripSenha(medico.usuario);
+
+      return {
+        ...medico,
+        usuario: usuarioLimpo,
+      };
+    });
   }
 
-  async deletarUsuario(usuarioId: string, cargoSolicitante: Cargo) {
-    const usuario = await this.usuarioRepository.buscarPorId(usuarioId);
-
-    if (!usuario) {
-      throw new UsuarioNaoEncontradoError();
-    }
-
-    // Valida permissão
-    if (cargoSolicitante === Cargo.DIRETOR) {
-      if (usuario.cargo === Cargo.DIRETOR) {
-        throw new OperacaoNaoPermitidaError(
-          'Diretor não pode deletar outro Diretor.'
-        );
-      }
-    } else if (cargoSolicitante === Cargo.SECRETARIO) {
-      if (usuario.cargo !== Cargo.MEDICO) {
-        throw new OperacaoNaoPermitidaError(
-          'Secretário somente pode deletar Médico.'
-        );
-      }
-    } else {
-      throw new OperacaoNaoPermitidaError(
-        'Você não tem permissão para deletar usuários.'
-      );
-    }
-
-    await this.usuarioRepository.deletarUsuario(usuarioId);
-
-    return {
-      message: 'Usuário deletado com sucesso.',
-      usuarioId
-    };
+  async deletarUsuario(id: string) {
+    await this.usuarioRepository.deletarUsuario(id);
   }
 }

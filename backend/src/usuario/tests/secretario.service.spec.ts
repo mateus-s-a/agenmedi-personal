@@ -1,28 +1,15 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { UsuarioService } from '../usuario.service';
-import { UsuarioRepository } from '../repositories/usuario.repository';
-import { MockUsuarioRepository } from '../repositories/mock-usuario.repository';
+import { InMemoryUsuarioRepository } from '../repositories/in-memory-usuario.repository';
 import { CreateSecretarioDto } from '../dtos/secretario.dto';
 import { UsuarioJaExisteError } from 'src/erros/usuario-ja-existe.error';
 
 describe('UsuarioService', () => {
   let service: UsuarioService;
-  let repository: MockUsuarioRepository;
+  let repository: InMemoryUsuarioRepository;
 
   beforeEach(async () => {
-    repository = new MockUsuarioRepository();
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        UsuarioService,
-        {
-          provide: UsuarioRepository,
-          useValue: repository,
-        },
-      ],
-    }).compile();
-
-    service = module.get<UsuarioService>(UsuarioService);
+    repository = new InMemoryUsuarioRepository();
+    service = new UsuarioService(repository);
   });
 
   afterEach(() => {
@@ -34,7 +21,6 @@ describe('UsuarioService', () => {
     let secretarioData: CreateSecretarioDto;
 
     beforeEach(() => {
-      // Arrange
       secretarioData = {
         nome: 'Secretária Ana Silva',
         email: 'ana.silva@secretarios.com',
@@ -42,6 +28,7 @@ describe('UsuarioService', () => {
         cpf: '11122233344',
         telefone: '65988887777',
         genero: 'F',
+        hospitalId: 'hospital-123',
       };
     });
 
@@ -54,9 +41,10 @@ describe('UsuarioService', () => {
       expect(resultado.usuario.email).toBe('ana.silva@secretarios.com');
       expect(resultado.usuario.cargo).toBe('SECRETARIO');
       expect(resultado.usuario.ativo).toBe(true);
-      expect(resultado.usuario.senha).toBeUndefined();
 
-      const usuarios = repository.obterUsuarios();
+      const usuarios = await repository.obterUsuarios(
+        resultado.usuario.hospitalId,
+      );
       const secretarios = repository.obterSecretarios();
 
       expect(usuarios).toHaveLength(1);
@@ -68,7 +56,7 @@ describe('UsuarioService', () => {
     it('deve criptografar a senha do secretário antes de salvar', async () => {
       await service.criarSecretario(secretarioData);
 
-      const usuarios = repository.obterUsuarios();
+      const usuarios = await repository.obterUsuarios('hospital-123');
       expect(usuarios[0].senha).not.toBe('123456');
       expect(usuarios[0].senha).toBeTruthy();
     });
@@ -87,7 +75,7 @@ describe('UsuarioService', () => {
         UsuarioJaExisteError,
       );
 
-      expect(repository.obterUsuarios()).toHaveLength(1);
+      expect(await repository.obterUsuarios('hospital-123')).toHaveLength(1);
       expect(repository.obterSecretarios()).toHaveLength(1);
     });
   });

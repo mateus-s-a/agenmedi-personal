@@ -40,3 +40,19 @@ export class HospitalCriadoResponseDto {
   criadoEm: Date;
   atualizadoEm: Date;
 }
+
+export class HospitalResponseDto {
+  hospital: {
+    id: string;
+    nome: string;
+    rua: string;
+    bairro: string;
+    cidade: string;
+    uf: string;
+    telefone: string;
+    email: string;
+    cnpj: string;
+    criadoEm: Date;
+    atualizadoEm: Date;
+  };
+}

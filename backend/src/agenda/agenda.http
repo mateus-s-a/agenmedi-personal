@@ -1,0 +1,53 @@
+
+### 
+# @name loginMedico
+POST http://localhost:3333/auth/login
+Content-Type: application/json
+
+{
+    "email": "joao.silva@hospital.com",
+    "senha": "senha123"
+}
+
+
+
+### 
+@token_medico = {{loginMedico.response.body.access_token}}
+@id_medico = {{loginMedico.response.body.user.perfilId}}
+# Rota: POST /agendas
+# @name createAgenda
+POST http://localhost:3333/agendas
+Content-Type: application/json
+Authorization: Bearer {{token_medico}}
+
+{
+    "medicoId": "{{id_medico}}",
+    "diaSemana": "SEGUNDA",
+    "horarioInicio": "08:00",
+    "horarioFim": "18:00",
+    "almocoInicio": "12:00",
+    "almocoFim": "13:00"
+}
+
+
+
+### 
+@agenda_id = {{createAgenda.response.body.id}}
+# Rota: GET /agendas/:medicoId
+GET http://localhost:3333/agendas/{{id_medico}}
+Authorization: Bearer {{token_medico}}
+
+
+### 
+PATCH http://localhost:3333/agendas/{{agenda_id}}
+Content-Type: application/json
+Authorization: Bearer {{token_medico}}
+
+{
+    "almocoFim": "13:30"
+}
+
+
+### 
+DELETE http://localhost:3333/agendas/{{agenda_id}}
+Authorization: Bearer {{token_medico}}

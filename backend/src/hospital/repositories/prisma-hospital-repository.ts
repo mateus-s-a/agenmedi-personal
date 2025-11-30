@@ -15,6 +15,12 @@ export class PrismaHospitalRepository implements HospitalRepository {
     return client.hospital.create({ data });
   }
 
+  async obterHospitalPorId(id: string): Promise<Hospital | null> {
+    return this.prisma.hospital.findUnique({
+      where: { id },
+    });
+  }
+
   async buscarPorEmail(email: string): Promise<Hospital | null> {
     return this.prisma.hospital.findUnique({
       where: { email },

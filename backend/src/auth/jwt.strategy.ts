@@ -7,6 +7,8 @@ type JwtPayload = {
   sub: string;
   email: string;
   cargo: string;
+  hospitalId?: string | null;
+  perfilId?: string | null;
 };
 
 @Injectable()
@@ -21,6 +23,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
-    return { userId: payload.sub, email: payload.email, cargo: payload.cargo };
+    return {
+      userId: payload.sub,
+      email: payload.email,
+      cargo: payload.cargo,
+      hospitalId: payload.hospitalId,
+      perfilId: payload.perfilId,
+    };
   }
 }

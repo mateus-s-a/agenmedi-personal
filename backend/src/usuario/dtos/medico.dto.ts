@@ -1,4 +1,11 @@
-import { IsEmail, IsOptional, IsString, MinLength, IsNumber, Min } from "class-validator";
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  MinLength,
+  IsNumber,
+  Min,
+} from 'class-validator';
 
 export class CreateMedicoDto {
   @IsString()
@@ -43,5 +50,27 @@ export class CreateMedicoDto {
 
   @IsOptional()
   @IsString()
-  especialidadeId?: string;
+  especialidade?: string;
+}
+
+export class MedicoResponseDto {
+  usuario: {
+    nome: string;
+    email: string;
+    telefone: string;
+    cpf: string;
+    genero: string;
+    hospitalId: string;
+    id: string;
+    cargo: string;
+    ativo: boolean;
+    criadoEm: Date;
+    atualizadoEm: Date;
+  };
+  id: string;
+  crm: string;
+  valorConsulta: number | null;
+  duracaoConsulta: number | null;
+  especialidade: string | null;
+  usuarioId: string;
 }

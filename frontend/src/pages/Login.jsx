@@ -53,7 +53,6 @@ export function Login() {
         // localStorage.setItem('token', data.token);
         localStorage.setItem('token', data.access_token);
         localStorage.setItem('user', JSON.stringify(data.user));
-        alert('Login realizado com sucesso!')
         if(data.user.cargo=="DIRETOR") {
           navigate('/dashboard-diretor');
         }
@@ -78,7 +77,7 @@ export function Login() {
       <div className="max-w-md w-full mx-auto">
         <header className="flex items-center justify-between mb-8">
           <button
-            onClick={() => navigate('/Home-Cliente')}
+            onClick={() => navigate('/')}
             className="flex items-center gap-2 text-[#0c3c3a] hover:text-[#beefec] transition-colors font-medium cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />
