@@ -1,14 +1,20 @@
 import { useState, useEffect } from "react";
-import { Trash2, House, UserPlus, Hospital, Users, LogOut, Clock } from "lucide-react";
+import { Eye, EyeOff, Trash2, House, UserPlus, Hospital, Users, LogOut, Clock } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 export function DashboardDiretor() {
   const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false) // visibilidade da senha
   const [activeSection, setActiveSection] = useState("Painel");
 
   // estados para o modal
   const [showModal, setShowModal] = useState(false);
   const [editingType, setEditingType] = useState(null);
+
+  // estados para filtros 
+  const [filtroMedico, setFiltroMedico] = useState('');
+  const [filtroEspecialidade, setFiltroEspecialidade] = useState('');
+  const [filtroSecretario, setFiltroSecretario] = useState("");
 
   // estados para carregar
   const [hospital, setHospital] = useState({});
@@ -18,9 +24,10 @@ export function DashboardDiretor() {
   const [todosSecretarios, setTodosSecretarios] = useState([]); // secretarios de todos os hospitais
   const [searchEspecialidade, setSearchEspecialidade] = useState("");
   const [filteredEspecialidades, setFilteredEspecialidades] = useState([]);
-  
+  const [quantidadeConsultas, setQuantidadeConsultas] = useState(0);
+
   const apiUrl = import.meta.env.VITE_BACKEND_URL; // url do back vindo de .env
-  const token = localStorage.getItem("token"); 
+  const token = localStorage.getItem("token");
   const user = JSON.parse(localStorage.getItem("user") || "{}"); // pega o user do localStorage convertido para js
 
   // especialidades medicas
@@ -146,31 +153,67 @@ export function DashboardDiretor() {
 
   const aplicarMascaraCPF = (value) => {
     return value
-      .replace(/\D/g, '') // Remove tudo que não é número
-      .replace(/(\d{3})(\d)/, '$1.$2') // Coloca ponto depois de 3 números
-      .replace(/(\d{3})(\d)/, '$1.$2') // Coloca ponto depois de mais 3 números
-      .replace(/(\d{3})(\d{1,2})$/, '$1-$2') // Coloca traço antes dos últimos 2 números
-      .slice(0, 14) // Limita o tamanho (000.000.000-00)
+      .replace(/\D/g, '')            // Remove tudo que não é número
+      .slice(0, 11)                  // Limita a 11 dígitos
+      .replace(/^(\d{3})(\d)/, '$1.$2')
+      .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+      .replace(/(\d{3})(\d{2})$/, '$1-$2')
   }
 
   const aplicarMascaraTelefone = (value) => {
     return value
-      .replace(/\D/g, '')
-      .replace(/(\d{2})(\d)/, '($1) $2') // Coloca parênteses e espaço
-      .replace(/(\d{4,5})(\d{4})$/, '$1-$2') // Coloca traço
-      .slice(0, 15) // Limita o tamanho ((00) 00000-0000)
+      .replace(/\D/g, '') // Remove tudo que não é número
+      .slice(0, 11)  // Limita a 11 dígitos
+      .replace(/^(\d{2})(\d)/, '($1) $2') // (65) 9
+      .replace(/(\d{5})(\d)/, '$1-$2')  // 99665-5432
   }
-  
+
+  const limitarCRM = (value) => {
+    return value.slice(0, 13);
+  };
+
+
   const removerFormatacao = (valor) => { // envia os dados para o back sem a formatação
     return valor ? valor.replace(/\D/g, '') : ''
   }
+
+  // filtros
+  const filtrarMedicos = () => {
+    let lista = medicos;
+
+    if (filtroMedico.trim()) {
+      const termo = filtroMedico.toLowerCase();
+      lista = lista.filter(m =>
+        m.usuario.nome.toLowerCase().includes(termo) ||
+        m.crm.toLowerCase().includes(termo)
+      );
+    }
+
+    if (filtroEspecialidade.trim()) {
+      lista = lista.filter(m =>
+        m.especialidade === filtroEspecialidade
+      );
+    }
+
+    return lista;
+  };
+
+  const filtrarSecretarios = () => {
+    if (!filtroSecretario.trim()) return secretarios;
+
+    const termo = filtroSecretario.toLowerCase();
+    return secretarios.filter(s =>
+      s.nome.toLowerCase().includes(termo) ||
+      s.email.toLowerCase().includes(termo)
+    );
+  };
 
   // limpa formularios
   function limparFormularios() {
     setFormMedico(inicialFormMedico);
     setFormSecretario(inicialFormSecretario);
     setSearchEspecialidade("");
-    setError(""); 
+    setError("");
   }
 
   // valida formulario
@@ -181,7 +224,7 @@ export function DashboardDiretor() {
     if (!emailRegex.test(f.email)) return "Email inválido.";
     if (!f.senha || f.senha.length < 6) return "A senha deve ter pelo menos 6 caracteres.";
     const telLimpo = removerFormatacao(f.telefone);
-    if (telLimpo.length < 10) return "O telefone deve ter 11 dígitos (DDD + número).";
+    if (telLimpo.length < 11) return "O telefone deve ter 11 dígitos (DDD + número).";
     const cpfLimpo = removerFormatacao(f.cpf);
     if (cpfLimpo.length !== 11) return "O CPF deve ter 11 dígitos.";
     if (!f.genero.trim()) return "O gênero é obrigatório.";
@@ -190,7 +233,7 @@ export function DashboardDiretor() {
       if (cpfExistente) return "CPF já cadastrado.";
       if (!f.crm.trim()) return "O CRM é obrigatório.";
       const crmExistente = medicos.some(m => m.crm === f.crm);
-      if(crmExistente) return "CRM já cadastrado"
+      if (crmExistente) return "CRM já cadastrado"
       if (!f.especialidade.trim()) return "Especialidade é obrigatória.";
       if (!f.valorConsulta) return "O valor da consulta é obrigatório.";
       if (!f.duracaoConsulta) return "A duração da consulta é obrigatória.";
@@ -207,8 +250,9 @@ export function DashboardDiretor() {
     carregarMedicos();
     carregarSecretarios();
     carregarHospital();
+    carregarConsultasHospital();
     setFilteredEspecialidades(ESPECIALIDADES);
-  },[]); //executa as funções ao inicializar a pagina
+  }, []); //executa as funções ao inicializar a pagina
 
   // efeito para filtrar especialidades
   useEffect(() => {
@@ -307,8 +351,8 @@ export function DashboardDiretor() {
   // cria secretario
   async function criarSecretario() {
     if (!user.hospitalId) {
-        alert("Erro: ID do hospital não encontrado. Faça login novamente.");
-        return; // Impede a chamada da API com dados incompletos
+      alert("Erro: ID do hospital não encontrado. Faça login novamente.");
+      return; // Impede a chamada da API com dados incompletos
     }
     const body = {
       ...formSecretario,
@@ -365,6 +409,29 @@ export function DashboardDiretor() {
       alert(`Erro ao excluir ${tipo}: ${error.message}`);
     }
   }
+
+  // carrega número de consultas do hospital
+  async function carregarConsultasHospital() {
+    try {
+      const resposta = await fetch(`${apiUrl}/consultas`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+      if (!resposta.ok) {
+        alert("Erro em carregar consultas do hospital. Status: " + resposta.status);
+        return;
+      }
+      const lista = await resposta.json();
+      // Conta somente as consultas do hospital do usuário
+      const minhasConsultas = lista.filter(c => c.hospitalId === user.hospitalId);
+      setQuantidadeConsultas(minhasConsultas.length);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
 
   // modal para novo cadastro
   const handleNew = (tipo) => {
@@ -432,7 +499,7 @@ export function DashboardDiretor() {
                     ) : (
                       <select
                         name={field.name}
-                        value={editingType === "medico" ? formMedico[field.name] : formSecretario[field.name] }
+                        value={editingType === "medico" ? formMedico[field.name] : formSecretario[field.name]}
                         onChange={(e) => editingType === "medico"
                           ? setFormMedico({ ...formMedico, [field.name]: e.target.value })
                           : setFormSecretario({ ...formSecretario, [field.name]: e.target.value })
@@ -455,31 +522,34 @@ export function DashboardDiretor() {
                         : formSecretario[field.name]
                       }
                       onChange={(e) => {
-                          let valor = e.target.value;
-                          if (field.name === 'cpf') {
-                              valor = aplicarMascaraCPF(valor);
-                          } else if (field.name === 'telefone') {
-                              valor = aplicarMascaraTelefone(valor);
-                          } 
-                          if (editingType === "medico") {
-                              setFormMedico(prev => ({ ...prev, [field.name]: valor }));
-                          } else {
-                              setFormSecretario(prev => ({ ...prev, [field.name]: valor }));
-                          }
-                        }}
+                        let valor = e.target.value;
+                        if (field.name === 'cpf') {
+                          valor = aplicarMascaraCPF(valor);
+                        } else if (field.name === 'telefone') {
+                          valor = aplicarMascaraTelefone(valor);
+                        }
+                        else if (field.name === 'crm') {
+                          valor = limitarCRM(valor);
+                        }
+                        if (editingType === "medico") {
+                          setFormMedico(prev => ({ ...prev, [field.name]: valor }));
+                        } else {
+                          setFormSecretario(prev => ({ ...prev, [field.name]: valor }));
+                        }
+                      }}
                       className="border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-[#215f5b] focus:border-[#215f5b] transition"
                     />
                   )}
                 </div>
               ))}
             </div>
-            
+
             {error && (
               <p className="text-red-600 text-sm font-semibold mt-2 col-span-2">
                 {error}
               </p>
             )}
-            
+
             <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-200">
               <button
                 type="button"
@@ -503,31 +573,30 @@ export function DashboardDiretor() {
 
   // Componente de Card para Médicos
   const CardMedico = ({ medico }) => (
-    <div className="bg-white rounded-xl shadow-md p-6 border border-gray-100 hover:shadow-lg transition-shadow">
+    <div className="bg-white rounded-xl shadow-md p-6 border border-gray-100 hover:shadow-lg transition-shadow flex flex-col h-full">
       <div className="flex items-start justify-between mb-4">
         <div>
           <h3 className="text-lg font-semibold text-[#215f5b] mb-1">{medico.usuario.nome}</h3>
-          <p className="text-gray-600 text-sm">{medico.especialidade}</p>
+          <div className="flex items-center gap-3 flex-wrap">
+            <p className="text-gray-600 text-sm">{medico.especialidade}</p>
+            <span className="bg-[#e1f3f4] text-[#215f5b] px-3 py-1 rounded-full text-sm font-medium">
+              {medico.crm}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="bg-[#e1f3f4] text-[#215f5b] px-3 py-1 rounded-full text-sm font-medium">
-            {medico.crm}
-          </span>
-          <button
-              onClick={() => deletarUsuario(medico.usuario.id, "médico")}
-              className="text-red-600 hover:text-red-800 transition-colors p-1 rounded"
-              title="Excluir médico"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-        </div>
-    </div>
-    
-      
-      <div className="space-y-2 text-sm text-gray-600">
+        <button
+          onClick={() => deletarUsuario(medico.usuario.id, "médico")}
+          className="text-red-600 hover:text-red-800 transition-colors p-1 rounded flex-shrink-0 ml-2"
+          title="Excluir médico"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="space-y-2 text-sm text-gray-600 mt-auto">
         <div className="flex items-center gap-2">
           <span className="font-medium">Email:</span>
-          <span>{medico.usuario.email}</span>
+          <span className="truncate">{medico.usuario.email}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="font-medium">CPF:</span>
@@ -536,26 +605,26 @@ export function DashboardDiretor() {
       </div>
     </div>
   );
-
   // Componente de Card para Secretários
   const CardSecretario = ({ secretario }) => (
-    <div className="bg-white rounded-xl shadow-md p-6 border border-gray-100 hover:shadow-lg transition-shadow">
+    <div className="bg-white rounded-xl shadow-md p-6 border border-gray-100 hover:shadow-lg transition-shadow flex flex-col h-full">
       <div className="flex items-start justify-between mb-4">
-        <h3 className="text-lg font-semibold text-[#215f5b]">{secretario.nome}</h3>
-      <button
+        <div>
+          <h3 className="text-lg font-semibold text-[#215f5b] mb-1">{secretario.nome}</h3>
+        </div>
+        <button
           onClick={() => deletarUsuario(secretario.id, "secretário")}
-          className="text-red-600 hover:text-red-800 transition-colors p-1 rounded"
+          className="text-red-600 hover:text-red-800 transition-colors p-1 rounded flex-shrink-0 ml-2"
           title="Excluir secretário"
         >
           <Trash2 className="h-4 w-4" />
         </button>
-
       </div>
-      
-      <div className="space-y-2 text-sm text-gray-600">
+
+      <div className="space-y-2 text-sm text-gray-600 mt-auto">
         <div className="flex items-center gap-2">
           <span className="font-medium">Email:</span>
-          <span>{secretario.email}</span>
+          <span className="truncate">{secretario.email}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="font-medium">CPF:</span>
@@ -623,23 +692,29 @@ export function DashboardDiretor() {
         {activeSection === "Painel" && (
           <section>
             <div className="bg-[#215f5b] text-white rounded-2xl shadow-xl p-6 mb-6">
-              <h1 className="text-2xl font-bold mb-4">Diretor {user.nome}, bem vindo(a) de volta!</h1>
+              <h1 className="text-2xl font-bold mb-4">Diretor(a) {user.nome}, bem vindo(a) de volta!</h1>
               <p className="text-lg mb-2"><strong>E-mail:</strong> {user.email}</p>
               <p className="text-white/80"> Gerencie os cadastros e informações da sua instituição </p>
             </div>
 
             {/*Cards*/}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4 mb-8">
-              <div className="bg-white rounded-2xl shadow-lg p-10 flex flex-col items-center min-h-[190px] justify-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+              <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col items-center min-h-[190px] justify-center h-48">
                 <Users className="h-10 w-10 text-[#215f5b] mb-3" />
                 <h3 className="text-sm text-gray-600">Médicos Ativos</h3>
                 <p className="text-3xl font-semibold text-[#215f5b] mt-2">{medicos.length}</p>
               </div>
 
-              <div className="bg-white rounded-2xl shadow-lg p-10 flex flex-col items-center min-h-[190px] justify-center">
+              <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col items-center min-h-[190px] justify-center h-48">
                 <Users className="h-10 w-10 text-[#215f5b] mb-3" />
                 <h3 className="text-sm text-gray-600">Secretárias Ativas</h3>
                 <p className="text-3xl font-semibold text-[#215f5b] mt-2">{secretarios.length}</p>
+              </div>
+
+              <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col items-center min-h-[190px] justify-center h-48">
+                <Clock className="h-10 w-10 text-[#215f5b] mb-3" />
+                <h3 className="text-sm text-gray-600">Consultas agendadas</h3>
+                <p className="text-3xl font-semibold text-[#215f5b] mt-2">{quantidadeConsultas}</p>
               </div>
             </div>
 
@@ -664,12 +739,38 @@ export function DashboardDiretor() {
             {/*Cards dos médicos*/}
             <div className="bg-white rounded-xl shadow-md p-6 mb-6">
               <h3 className="text-xl font-semibold mb-4 text-[#215f5b]">Médicos</h3>
-              {medicos.length === 0 ? (
-                <p className="text-gray-500 text-center py-8">Nenhum médico cadastrado</p>
+              <label className="text-sm font-semibold text-gray-700 mb-2 block">Filtrar por Nome/CRM: </label>
+              <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                <input
+                  type="text"
+                  placeholder="Buscar por nome ou CRM..."
+                  value={filtroMedico}
+                  onChange={(e) => setFiltroMedico(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-3 w-full sm:w-1/2"
+                />
+                <select
+                  value={filtroEspecialidade}
+                  onChange={(e) => setFiltroEspecialidade(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-3 w-full sm:w-1/3"
+                >
+                  <option value="">Todas especialidades</option>
+                  {ESPECIALIDADES.map((esp) => (
+                    <option key={esp} value={esp}>{esp}</option>
+                  ))}
+                </select>
+              </div>
+              {filtrarMedicos().length === 0 ? (
+                <div className="text-center py-12">
+                  <Users className="h-16 w-16 text-gray-300 mx-auto mb-4" />
+                  <p className="text-gray-500 text-lg mb-4">
+                    {filtroMedico.trim() !== ""
+                      ? `Nenhum médico encontrado para "${filtroMedico}"`
+                      : "Nenhum médico cadastrado"}</p>
+                </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {medicos.map((medico, index) => (
-                    <CardMedico key={index} medico={medico} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 auto-rows-fr">
+                  {filtrarMedicos().map((medico, index) => (
+                    <CardMedico key={medico.usuario.id || index} medico={medico} />
                   ))}
                 </div>
               )}
@@ -678,11 +779,28 @@ export function DashboardDiretor() {
             {/* Cards de Secretários */}
             <div className="bg-white rounded-xl shadow-md p-6 mb-6">
               <h3 className="text-xl font-semibold mb-4 text-[#215f5b]">Secretários(as)</h3>
-              {secretarios.length === 0 ? (
-                <p className="text-gray-500 text-center py-8">Nenhum secretário cadastrado</p>
+              <label className="text-sm font-semibold text-gray-700 mb-2 block">Filtrar por Nome/Email: </label>
+              <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                <input
+                  type="text"
+                  placeholder="Buscar por nome ou email..."
+                  value={filtroSecretario}
+                  onChange={(e) => setFiltroSecretario(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-3 mb-4 w-full sm:w-1/2"
+                />
+              </div>
+              {filtrarSecretarios().length === 0 ? (
+                <div className="text-center py-12">
+                  <Users className="h-16 w-16 text-gray-300 mx-auto mb-4" />
+                  <p className="text-gray-500 text-lg mb-4">
+                    {filtroSecretario.trim() !== ""
+                      ? `Nenhum secretário(a) encontrado para "${filtroSecretario}"`
+                      : "Nenhum secretário(a) cadastrado"}
+                  </p>
+                </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {secretarios.map((secretario, index) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 auto-rows-fr">
+                  {filtrarSecretarios().map((secretario, index) => (
                     <CardSecretario key={index} secretario={secretario} />
                   ))}
                 </div>
@@ -718,7 +836,7 @@ export function DashboardDiretor() {
         {activeSection === "medicos" && (
           <section>
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-              <h3 className="text-2xl font-bold text-[#215f5b]">Meus médicos</h3>
+              <h3 className="text-2xl font-bold text-[#215f5b]">Meus Médicos(as)</h3>
               <button
                 onClick={() => handleNew("medico")}
                 className="flex items-center justify-center gap-2 bg-[#215f5b] text-white px-4 py-3 rounded-lg hover:bg-[#2a706b] transition cursor-pointer w-full sm:w-auto"
@@ -726,9 +844,29 @@ export function DashboardDiretor() {
                 <UserPlus className="h-5 w-5" /> Novo Médico(a)
               </button>
             </div>
-            
+
             <div className="bg-white rounded-xl shadow-md p-6">
-              {medicos.length === 0 ? (
+              <label className="text-sm font-semibold text-gray-700 mb-2 block">Filtrar por Nome/CRM: </label>
+              <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                <input
+                  type="text"
+                  placeholder="Buscar por nome ou CRM..."
+                  value={filtroMedico}
+                  onChange={(e) => setFiltroMedico(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-3 w-full sm:w-1/2"
+                />
+                <select
+                  value={filtroEspecialidade}
+                  onChange={(e) => setFiltroEspecialidade(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-3 w-full sm:w-1/3"
+                >
+                  <option value="">Todas especialidades</option>
+                  {ESPECIALIDADES.map((esp) => (
+                    <option key={esp} value={esp}>{esp}</option>
+                  ))}
+                </select>
+              </div>
+              {filtrarMedicos().length === 0 ? (
                 <div className="text-center py-12">
                   <Users className="h-16 w-16 text-gray-300 mx-auto mb-4" />
                   <p className="text-gray-500 text-lg mb-4">Nenhum médico cadastrado</p>
@@ -741,7 +879,7 @@ export function DashboardDiretor() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {medicos.map((medico, index) => (
+                  {filtrarMedicos().map((medico, index) => (
                     <CardMedico key={index} medico={medico} />
                   ))}
                 </div>
@@ -761,9 +899,19 @@ export function DashboardDiretor() {
                 <UserPlus className="h-5 w-5" /> Novo Secretário(a)
               </button>
             </div>
-            
+
             <div className="bg-white rounded-xl shadow-md p-6">
-              {secretarios.length === 0 ? (
+              <label className="text-sm font-semibold text-gray-700 mb-2 block">Filtrar por Nome/Email: </label>
+              <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                <input
+                  type="text"
+                  placeholder="Buscar por nome ou email..."
+                  value={filtroSecretario}
+                  onChange={(e) => setFiltroSecretario(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-3 mb-4 w-full sm:w-1/2"
+                />
+              </div>
+              {filtrarSecretarios().length === 0 ? (
                 <div className="text-center py-12">
                   <Users className="h-16 w-16 text-gray-300 mx-auto mb-4" />
                   <p className="text-gray-500 text-lg mb-4">Nenhum secretário cadastrado</p>
@@ -776,7 +924,7 @@ export function DashboardDiretor() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {secretarios.map((secretario, index) => (
+                  {filtrarSecretarios().map((secretario, index) => (
                     <CardSecretario key={index} secretario={secretario} />
                   ))}
                 </div>
@@ -789,26 +937,26 @@ export function DashboardDiretor() {
       {/*Modal para cada seção*/}
       {showModal === "medico" &&
         renderModal("Cadastrar Médico", [
-          { name: "nome", type: "text", placeholder: "ex: Pedro Santos Souza", label:"Nome:"},
-          { name: "email", type: "email", placeholder: "ex: exemplo@hospital.com.br", label: "Email:"},
-          { name: "senha", type: "password", placeholder: "ex: 045$lhjk", label:"Senha (No minimo 6 caracteres):"},
-          { name: "telefone", type: "text", placeholder: "ex: (11) 7896-45321", label: "Telefone:"},
-          { name: "cpf", type: "text", placeholder: "ex: 123.456.789-00", label:"CPF:"},
-          { name: "genero", type: "select", label:"Gênero:", options: GENEROS},
-          { name: "crm", type: "text", label:"CRM:", placeholder: "ex: CRM-SP-123456"},
-          { name: "especialidade", type: "select", label:"Especialidade:", options: ESPECIALIDADES},
-          { name: "valorConsulta", type: "number", placeholder: "Valor da Consulta (R$)", label:"Valor da consulta (R$):" },
-          { name: "duracaoConsulta", type: "number", placeholder: "Duração da Consulta (min)", label:"Duração da consulta (min):" },
+          { name: "nome", type: "text", placeholder: "ex: Pedro Santos Souza", label: "Nome:" },
+          { name: "email", type: "email", placeholder: "ex: exemplo@hospital.com.br", label: "Email:" },
+          { name: "senha", type: "password", placeholder: "ex: 045$lhjk", label: "Senha (No minimo 6 caracteres):" },
+          { name: "telefone", type: "text", placeholder: "ex: (11) 7896-45321", label: "Telefone:" },
+          { name: "cpf", type: "text", placeholder: "ex: 123.456.789-00", label: "CPF:" },
+          { name: "genero", type: "select", label: "Gênero:", options: GENEROS },
+          { name: "crm", type: "text", label: "CRM:", placeholder: "ex: CRM-SP-123456" },
+          { name: "especialidade", type: "select", label: "Especialidade:", options: ESPECIALIDADES },
+          { name: "valorConsulta", type: "number", placeholder: "Valor da Consulta (R$)", label: "Valor da consulta (R$):" },
+          { name: "duracaoConsulta", type: "number", placeholder: "Duração da Consulta (min)", label: "Duração da consulta (min):" },
         ])}
 
       {showModal === "secretario" &&
         renderModal("Cadastrar Secretário(a)", [
-          { name: "nome", type: "text", placeholder: "ex: Pedro Santos Souza", label:"Nome:"},
-          { name: "email", type: "email", placeholder: "ex: exemplo@hospital.com", label: "E-mail:"},
-          { name: "senha", type: "password", placeholder: "ex: 045$lhjk" , label: "Senha  (No minimo 6 caracteres):"},
-          { name: "telefone", type: "text", placeholder: "ex: (11) 7896-45321", label: "Telefone:"},
-          { name: "cpf", type: "text", placeholder: "ex: 123.456.789-00", label:"CPF:"},
-          { name: "genero", type: "select", label:"Gênero:", options: GENEROS},
+          { name: "nome", type: "text", placeholder: "ex: Pedro Santos Souza", label: "Nome:" },
+          { name: "email", type: "email", placeholder: "ex: exemplo@hospital.com", label: "E-mail:" },
+          { name: "senha", type: "password", placeholder: "ex: 045$lhjk", label: "Senha  (No minimo 6 caracteres):" },
+          { name: "telefone", type: "text", placeholder: "ex: (11) 7896-45321", label: "Telefone:" },
+          { name: "cpf", type: "text", placeholder: "ex: 123.456.789-00", label: "CPF:" },
+          { name: "genero", type: "select", label: "Gênero:", options: GENEROS },
         ])}
     </div>
   );

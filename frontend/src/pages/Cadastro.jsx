@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { ArrowLeft, Building, User, MapPin, FileText, Shield } from 'lucide-react'
+import { EyeOff, Eye, ArrowLeft, Building, User, MapPin, FileText, Shield } from 'lucide-react'
 import { useNavigate } from "react-router-dom";
 
 export function Cadastro() {
   const navigate = useNavigate()
+  const [showPassword, setShowPassword] = useState(false) // visibilidade da senha
   const [formData, setFormData] = useState({
     // Dados do Diretor
     diretorNome: '',
@@ -34,29 +35,29 @@ export function Cadastro() {
 
   const aplicarMascaraCPF = (value) => {
     return value
-      .replace(/\D/g, '') // Remove tudo que não é número
-      .replace(/(\d{3})(\d)/, '$1.$2') // Coloca ponto depois de 3 números
-      .replace(/(\d{3})(\d)/, '$1.$2') // Coloca ponto depois de mais 3 números
-      .replace(/(\d{3})(\d{1,2})$/, '$1-$2') // Coloca traço antes dos últimos 2 números
-      .slice(0, 14) // Limita o tamanho (000.000.000-00)
+    .replace(/\D/g, '')            // Remove tudo que não é número
+    .slice(0, 11)                  // Limita a 11 dígitos
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/(\d{3})(\d{2})$/, '$1-$2')
   }
 
   const aplicarMascaraCNPJ = (value) => {
     return value
-      .replace(/\D/g, '')
-      .replace(/(\d{2})(\d)/, '$1.$2')
-      .replace(/(\d{3})(\d)/, '$1.$2')
-      .replace(/(\d{3})(\d)/, '$1/$2')
-      .replace(/(\d{4})(\d{1,2})$/, '$1-$2')
-      .slice(0, 18) // Limita o tamanho (00.000.000/0000-00)
+    .replace(/\D/g, '')
+    .slice(0, 14)
+    .replace(/^(\d{2})(\d)/, '$1.$2')
+    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d)/, '.$1/$2')
+    .replace(/(\d{4})(\d)/, '$1-$2')
   }
 
   const aplicarMascaraTelefone = (value) => {
     return value
-      .replace(/\D/g, '')
-      .replace(/(\d{2})(\d)/, '($1) $2') // Coloca parênteses e espaço
-      .replace(/(\d{4,5})(\d{4})$/, '$1-$2') // Coloca traço
-      .slice(0, 15) // Limita o tamanho ((00) 00000-0000)
+      .replace(/\D/g, '') // Remove tudo que não é número
+      .slice(0, 11)  // Limita a 11 dígitos
+      .replace(/^(\d{2})(\d)/, '($1) $2') // (65) 9
+      .replace(/(\d{5})(\d)/, '$1-$2')  // 99665-5432
   }
 
   const removerFormatacao = (valor) => { // envia os dados para o back sem a formatação
@@ -84,7 +85,7 @@ export function Cadastro() {
   }
 
   const validarSenha = (senha) => {
-    return senha.length === 6
+    return senha.length >= 6
   }
 
   const handleChange = (e) => { // estado atualizado 
@@ -92,7 +93,7 @@ export function Cadastro() {
     let valorFormatado = value
 
     if (id === 'diretorSenha') {
-      valorFormatado = value.slice(0, 6) // limita a 6 caracteres
+      valorFormatado = value
     }
     if (id === 'diretorCpf') {
       valorFormatado = aplicarMascaraCPF(value)
@@ -119,7 +120,11 @@ export function Cadastro() {
     }
   }
 
-
+  // Função para alternar a visibilidade da senha
+  const togglePasswordVisibility = () => {
+    setShowPassword(!showPassword)
+  }
+  
   const validarFormulario = () => {
     const mensagem = {}
 
@@ -154,8 +159,8 @@ export function Cadastro() {
     if (!formData.diretorSenha) {
       mensagem.diretorSenha = 'Senha é obrigatória'
     }
-    if (!validarSenha(formData.diretorSenha)) {
-      mensagem.diretorSenha = 'Senha deve ter 6 caracteres'
+    else if (!validarSenha(formData.diretorSenha)) {
+      mensagem.diretorSenha = 'Senha deve ter no mínimo 6 caracteres'
     }
 
 
@@ -354,7 +359,7 @@ export function Cadastro() {
                       id="hospitalTelefone"
                       value={formData.hospitalTelefone}
                       onChange={handleChange}
-                      placeholder="ex: (11) 7896-4532"
+                      placeholder="ex: (11) 57896-4532"
                       className={`w-full px-4 py-3 border border-[#9ce0db] rounded-lg focus:ring-2 focus:ring-[#005954] focus:border-transparent transition-all
                         ${errors.hospitalTelefone ? 'border-red-500 border-2' : ''
                         }`}
@@ -489,25 +494,39 @@ export function Cadastro() {
                       onChange={handleChange}
                       placeholder="exemplo@gmail.com"
                       className={`w-full px-4 py-3 border border-[#9ce0db] rounded-lg focus:ring-2 focus:ring-[#005954] focus:border-transparent transition-all
-                        ${errors.diretorNome ? 'border-red-500 border-2' : ''
+                        ${errors.diretorEmail ? 'border-red-500 border-2' : ''
                         }`}
                     />
                     {errors.diretorEmail && <p className="mt-1 text-sm text-red-600">{errors.diretorEmail}</p>}
                   </div>
 
                   <div>
-                    <label htmlFor="diretorSenha" className="block text-sm font-medium text-[#005954] mb-2">Senha (mínimo 6 caracteres)* </label>
-                    <input
-                      type="password"
+                    <label htmlFor="diretorSenha" className="block text-sm font-medium text-[#005954] mb-2">
+                      Senha (mínimo 6 caracteres)*
+                    </label>
+                    
+                    <div className="relative">
+                      <input
+                      type={showPassword ? 'text' : 'password'}
                       id="diretorSenha"
                       value={formData.diretorSenha}
                       onChange={handleChange}
                       placeholder="ex: 045$lhjk"
-                      className={`w-full px-4 py-3 border border-[#9ce0db] rounded-lg focus:ring-2 focus:ring-[#005954] focus:border-transparent transition-all
-                        ${errors.diretorSenha ? 'border-red-500 border-2' : ''
-                        }`}
-                    />
-                    {errors.diretorSenha && <p className="mt-1 text-sm text-red-600">{errors.diretorSenha}</p>}
+                      className={`w-full px-4 py-3 pr-12 border border-[#9ce0db] rounded-lg focus:ring-2 focus:ring-[#005954] focus:border-transparent transition-all
+                      ${errors.diretorSenha ? 'border-red-500 border-2' : ''}`}
+                      />
+                    <button
+                      type="button"
+                      onClick={togglePasswordVisibility}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center text-gray-500 hover:text-[#005954] transition-colors"
+                    >
+                      {showPassword ? <EyeOff className="w-6 h-6" /> : <Eye className="w-6 h-6" />}
+                    </button>
+                    </div>
+
+                    {errors.diretorSenha && (
+                      <p className="mt-1 text-sm text-red-600">{errors.diretorSenha}</p>
+                    )}
                   </div>
 
                   <div>
@@ -518,7 +537,7 @@ export function Cadastro() {
                       id="diretorTelefone"
                       value={formData.diretorTelefone}
                       onChange={handleChange}
-                      placeholder="ex: (11) 7896-4532"
+                      placeholder="ex: (11) 57896-4532"
                       className={`w-full px-4 py-3 border border-[#9ce0db] rounded-lg focus:ring-2 focus:ring-[#005954] focus:border-transparent transition-all
                         ${errors.diretorTelefone ? 'border-red-500 border-2' : ''
                         }`}

@@ -29,12 +29,14 @@ export function DashboardSecretario() {
   // estados para carregar
   const [hospital, setHospital] = useState({});
   const [medicos, setMedicos] = useState([]); // medicos do hospital atual
-  const [todosMedicos, setTodosMedicos] = useState([]); // medicos de todos os hospitais
   const [pacientes, setPacientes] = useState([]); // pacientes do hospital atual
-  const [todosPacientes, setTodosPacientes] = useState([]); // pacientes de todos os hospitais
   const [consultas, setConsultas] = useState([]); // consultas do id atual
   const [consultasHospital, setConsultasHospital] = useState([]); // consultas do hospital
   const [agenda, setAgenda] = useState([]); // agenda do medico atual
+
+  // estados para busca
+  const [buscaMedico, setBuscaMedico] = useState("");
+  const [buscaPaciente, setBuscaPaciente] = useState("");
   
   const apiUrl = import.meta.env.VITE_BACKEND_URL; // url do back vindo de .env
   const token = localStorage.getItem("token"); 
@@ -48,10 +50,11 @@ export function DashboardSecretario() {
   ]
 
   const STATUS = [
-    "AGENDADA",
-    "CONCLUIDA",
-    "REMARCADA",
-    "CANCELADA",
+    "Agendada",
+    "Confirmada",
+    "Cancelada",
+    "Realizada",
+    "Não compareceu",
   ]
 
   // elemento sendo editado
@@ -99,6 +102,24 @@ export function DashboardSecretario() {
 
   // formulario de erros
   const [error, setError] = useState("");
+
+  function filtrarMedicosParaSelect(lista, termo) {
+    if (!termo) return lista;
+    const t = termo.toLowerCase();
+    return lista.filter(m =>
+      m.usuario.nome.toLowerCase().includes(t) ||
+      m.especialidade.toLowerCase().includes(t)
+    );
+  }
+
+  function filtrarPacientesParaSelect(lista, termo) {
+    if (!termo) return lista;
+    const t = termo.toLowerCase();
+    return lista.filter(p =>
+      p.nome.toLowerCase().includes(t) ||
+      p.cpf.toLowerCase().includes(t)
+    );
+  }
 
   const aplicarMascaraCPF = (value) => {
     return value
@@ -150,17 +171,16 @@ export function DashboardSecretario() {
     const f = tipo === "paciente" ? formPaciente : formConsulta;
     if (tipo === "consulta") {
       if (!f.medicoId?.trim()) return "O médico é obrigatório.";
-      if (!f.pacienteId.trim()) return "O paciente é obrigatório.";
-      if (!f.horario || f.horario.length < 5) return "Horário inválido. Formato 00:00";
-      if (f.data.length !== 10) return "Data inválida. Formato 00/00/0000";
-      if (!f.status?.trim()) return "O stauts é obrigatório";
-      if (!editing && f.status != "AGENDADA") return "Status ao marcar tem que ser AGENDADA";
+      if (!f.pacienteId?.trim()) return "O paciente é obrigatório.";
+      if (!f.data || f.data.trim() === "" || f.data.length !== 10) return "A data é obrigatória e deve estar no formato 00/00/0000";
+      if (!f.horario || f.horario.trim() === "" || f.horario.length !== 5) return "O horário é obrigatório e deve estar no formato 00:00";
+      if (!f.status?.trim()) return "O status é obrigatório";
+      if (!editing && f.status != "Agendada") return "Status ao marcar tem que ser Agendada";
       const DataHoraInicioISO = converterDataHoraParaISO(f.data, f.horario);
       const medico = medicos.find(m => m.id === f.medicoId);
       const medicoConsultaDuracao = medico?.duracaoConsulta;
       const DataHoraFim = calcularHoraTermino(DataHoraInicioISO, medicoConsultaDuracao);
       const DataHoraFimISO = converterDataHoraParaISO(f.data, DataHoraFim);
-      console.log("agendaMedico", agendaMedico)
       if (agendaMedico.length == 0) {
         return "Esse medico não possui agenda.";
       }
@@ -221,7 +241,7 @@ export function DashboardSecretario() {
       );
       if (cpfExistente) return "CPF já cadastrado.";
       if (!f.genero?.trim()) return "O gênero é obrigatório.";
-      if (f.dataNascimento.length !== 10) return "Data inválida. Formato 00/00/0000";
+      if (f.dataNascimento.length !== 10) return "A data é obrigatória e deve estar no formato 00/00/0000";
     }
     return null;
   }
@@ -303,6 +323,24 @@ export function DashboardSecretario() {
     if(dia == "DOMINGO") return "Domingo"
   }
 
+  // formata status para exibição
+  function formatarStatus(status) {
+    if(status == "AGENDADA") return "Agendada"
+    if(status == "CONFIRMADA") return "Confirmada"
+    if(status == "CANCELADA") return "Cancelada"
+    if(status == "REALIZADA") return "Realizada"
+    if(status == "NAO_COMPARECEU") return "Não_Compareceu"
+  }
+
+  // formata status para envio
+  function formatarStatusForm(status) {
+    if(status == "Agendada") return "AGENDADA"
+    if(status == "Confirmada") return "CONFIRMADA"
+    if(status == "Cancelada") return "CANCELADA"
+    if(status == "Realizada") return "REALIZADA"
+    if(status == "Não compareceu") return "NAO_COMPARECEU"
+  }
+
   // funções de filtro
   const filtrarPacientes = () => {
     const termo = removerFormatacao(filtroPaciente.toLowerCase());
@@ -348,9 +386,9 @@ export function DashboardSecretario() {
   // efeito para recarregar a tabela quando a data muda
   useEffect(() => {
       if(showConsultaModal) {
-          carregarConsultasDoDia(dataConsulta);
+        carregarConsultasDoDia(dataConsulta);
       }
-  }, [dataConsulta, showConsultaModal]);
+  }, [dataConsulta, showConsultaModal, consultas]);
 
   // carrega lista dos medicos
   async function carregarMedicos() {
@@ -366,9 +404,7 @@ export function DashboardSecretario() {
         return;
       }
       const lista = await resposta.json(); //le a response
-      const filtrados = lista.filter(m => m.usuario?.hospitalId === user.hospitalId); //filtra pelo hospitalId
-      setTodosMedicos(lista);
-      setMedicos(filtrados);
+      setMedicos(lista);
     } catch (e) { console.error(e) }
   }
 
@@ -386,9 +422,7 @@ export function DashboardSecretario() {
         return;
       }
       const lista = await resposta.json(); //le a response
-      const filtradas = lista.filter(p => p.hospitalId === user.hospitalId); //filtra pelo hospitalId
-      setTodosPacientes(lista);
-      setPacientes(filtradas);
+      setPacientes(lista);
     } catch (e) { console.error(e) }
   }
 
@@ -420,26 +454,32 @@ export function DashboardSecretario() {
         },
       });
       if (!resposta.ok) {
-        alert("Erro em carregar consultas do hospital. Status: " + resposta.status)
+        alert("Erro em carregar consultas do hospital")
         return;
       }
       const lista = await resposta.json(); //le a response
       setConsultasHospital(lista)
+      return lista;
     } catch (e) { console.error(e) }
   }
 
-  function carregarConsultas(id, tipo){
+  function carregarConsultas(id, tipo, listaConsultasHospital){
     if (tipo == "medico") {
-      const filtradas = consultasHospital.filter(c => c.medicoId == id);
+      const filtradas = listaConsultasHospital.filter(c => c.medicoId == id);
       setConsultas(filtradas);
     }
     if (tipo == "paciente") {
-      const filtradas = consultasHospital.filter(c => c.pacienteId == id);
+      const filtradas = listaConsultasHospital.filter(c => c.pacienteId == id);
       setConsultas(filtradas);
     }
   }
 
   function carregarConsultasDoDia(data) {
+    if (!data) {
+      const filtradasPorStatus = consultas.filter(c => c.status === "AGENDADA" || c.status === "CONFIRMADA");
+      setConsultasDoDia(filtradasPorStatus);
+      return;
+    }
     const filtradas = consultas.filter(c => c.dataHoraInicio && c.dataHoraInicio.startsWith(data));
     setConsultasDoDia(filtradas);
   }
@@ -460,7 +500,10 @@ export function DashboardSecretario() {
       const lista = await resposta.json(); //le a response
       setAgenda(lista);
       return lista;
-    } catch (e) { console.error(e) }
+    } catch (e) { 
+      console.error(e)
+      return []
+    }
   }
 
   // cria paciente
@@ -495,7 +538,6 @@ export function DashboardSecretario() {
       dataHoraInicio: converterDataHoraParaISO(formConsulta.data, formConsulta.horario),
       observacoes: formConsulta.observacoes,
     };
-    console.log("aqui")
     const resposta = await fetch(`${apiUrl}/consultas`, {
       method: "POST",
       headers: {
@@ -540,15 +582,13 @@ export function DashboardSecretario() {
 
   async function editarConsulta() {
     const consultaId = elementoOriginal.id;
-    console.log("consultaId", consultaId)
     const body = {
-      status: formConsulta.status,
+      status: formatarStatusForm(formConsulta.status),
       medicoId: formConsulta.medicoId,
       pacienteId: formConsulta.pacienteId,
       dataHoraInicio: converterDataHoraParaISO(formConsulta.data, formConsulta.horario),
       observacoes: formConsulta.observacoes,
     };
-    console.log("body editarConsulta", body)
     const resposta = await fetch(`${apiUrl}/consultas/${consultaId}`, {
       method: "PATCH",
       headers: {
@@ -561,7 +601,11 @@ export function DashboardSecretario() {
       alert("Erro em editar consulta")
       return;
     }
-    await carregarPacientes();
+    const listaAtualizada = await carregarConsultasHospital();
+    if (showConsultaModal && usuarioAtual?.id) { 
+      const tipo = medicos.some(m => m.id === usuarioAtual.id) ? "medico" : "paciente";
+      carregarConsultas(usuarioAtual.id, tipo, listaAtualizada);
+    }
     limparFormularios();
     setShowModal(false);
   }
@@ -576,8 +620,6 @@ export function DashboardSecretario() {
 
   // modal para editar cadastro
   const handleEdit = (tipo, elemento) => {
-    console.log("entro editar")
-    console.log("antes", elemento)
     setEditingType(tipo);
     setEditing(true);
     if(tipo == "paciente") {
@@ -590,7 +632,6 @@ export function DashboardSecretario() {
         dataNascimento: converterISOparaData(elemento.dataNascimento),
       });
     }
-    console.log("passou aqui")
     if(tipo == "consulta") {
       setFormConsulta({
         medicoId: elemento.medicoId,
@@ -600,9 +641,7 @@ export function DashboardSecretario() {
         observacoes: elemento.observacoes,
       });
     };
-    console.log("antes", elemento)
     setElementoOriginal(elemento)
-    console.log("depois", elementoOriginal)
     setShowModal(tipo);
   };
 
@@ -626,7 +665,6 @@ export function DashboardSecretario() {
               if (editingType === "consulta") {
                 const agendaMedico = await carregarAgenda(formConsulta.medicoId)
                 const erro = validarFormulario("consulta", editing, agendaMedico);
-                console.log("erro", erro)
                 if (erro) return setError(erro);
                 if (editing) {
                   await editarConsulta();
@@ -650,22 +688,62 @@ export function DashboardSecretario() {
               <div key={i} className="flex flex-col">
                 <label className="text-gray-700 mb-1 font-medium">{field.label}</label>
                 {field.type === "select" ? (
-                  <select
-                    name={field.name}
-                    value={(editingType === "consulta" ? formConsulta[field.name] : formPaciente[field.name]) ?? "" }
-                    onChange={(e) => editingType === "consulta"
-                      ? setFormConsulta({ ...formConsulta, [field.name]: e.target.value })
-                      : setFormPaciente({ ...formPaciente, [field.name]: e.target.value })
-                    }
-                    className="border border-gray-300 rounded-lg p-2"
-                  >
-                    <option value="" disabled hidden>Selecione</option>
-                    {field.options?.map((op, idx) => {
-                      const valor = op.id || op; 
-                      const label = op.usuario ? op.usuario.nome : (op.nome || op);
-                      return <option key={idx} value={valor}>{label}</option>;
-                    })}
-                  </select>
+                  <div className="flex flex-col">
+                    {field.name === "medicoId" && (
+                      <input
+                        type="text"
+                        placeholder="Pesquisar médico por nome ou especialidade..."
+                        value={buscaMedico}
+                        onChange={(e) => setBuscaMedico(e.target.value)}
+                        className="border border-gray-300 rounded-lg p-2 mb-2"
+                      />
+                    )}
+                    {field.name === "pacienteId" && (
+                      <input
+                        type="text"
+                        placeholder="Pesquisar paciente por nome ou CPF..."
+                        value={buscaPaciente}
+                        onChange={(e) => setBuscaPaciente(e.target.value)}
+                        className="border border-gray-300 rounded-lg p-2 mb-2"
+                      />
+                    )}
+                    <select
+                      name={field.name}
+                      value={(editingType === "consulta" ? formConsulta[field.name] : formPaciente[field.name]) ?? "" }
+                      onChange={(e) => editingType === "consulta"
+                        ? setFormConsulta({ ...formConsulta, [field.name]: e.target.value })
+                        : setFormPaciente({ ...formPaciente, [field.name]: e.target.value })
+                      }
+                      className="border border-gray-300 rounded-lg p-2"
+                    >
+                      <option value="" disabled hidden>Selecione</option>
+                      {(field.name === "medicoId"
+                        ? filtrarMedicosParaSelect(field.options, buscaMedico)
+                        : field.name === "pacienteId"
+                        ? filtrarPacientesParaSelect(field.options, buscaPaciente)
+                        : field.options
+                      )?.map((op, idx) => {
+                        if (typeof op === "string" || typeof op === "number") {
+                          return <option key={idx} value={op}>{String(op)}</option>;
+                        }
+                        if (op.usuario && op.especialidade) {
+                          return (
+                            <option key={idx} value={op.id}>
+                              {`${op.usuario.nome} – ${op.especialidade}`}
+                            </option>
+                          );
+                        }
+                        if (op.nome && op.cpf) {
+                          return (
+                            <option key={idx} value={op.id}>
+                              {`${op.nome} – ${op.cpf}`}
+                            </option>
+                          );
+                        }
+                        return <option key={idx}>{JSON.stringify(op)}</option>;
+                      })}
+                    </select>
+                  </div>
                 ) : (
                   <input
                     name={field.name}
@@ -755,12 +833,11 @@ export function DashboardSecretario() {
               />
             </div>
             <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
-              <button onClick={() => {setConsultasDoDia(consultas.filter(c => c.status === "AGENDADA")), setDataConsulta("")}}  className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+              <button onClick={async () => setDataConsulta("")}  className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                 Ver todas as consultas
               </button>
             </div>
           </div>
-          
 
           {/* Tabela de Resultados */}
           <div className="flex-1">
@@ -813,12 +890,14 @@ export function DashboardSecretario() {
                         </td>
                         <td className="p-4">
                           <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                            c.status === 'CONCLUIDA' ? 'bg-green-100 text-green-700' : 
+                            c.status === 'CONFIRMADA' ? 'bg-green-100 text-green-700' : 
                             c.status === 'CANCELADA' ? 'bg-red-100 text-red-700' : 
+                            c.status === 'NAO_COMPARECEU' ? 'bg-red-100 text-red-700' : 
                             c.status === 'REMARCADA' ? 'bg-gray-300 text-gray-500' : 
+                            c.status === 'REALIZADA' ? 'bg-green-100 text-green-700' : 
                             'bg-blue-100 text-blue-700'
                           }`}>
-                            {c.status}
+                            {formatarStatus(c.status)}
                           </span>
                         </td>
                         <td className="p-4">
@@ -1047,7 +1126,7 @@ return (
                         </button>
                       </div>
                       <div className="flex items-center gap-2 p-1">
-                        <button onClick={async () => {setUsuarioAtual(medico); await carregarConsultas(medico.id, "medico"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(medico); await carregarConsultas(medico.id, "medico", consultasHospital); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Consultas
                         </button>
                       </div>
@@ -1100,7 +1179,7 @@ return (
                         <button onClick={() => handleEdit("paciente", paciente)} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Editar
                         </button>
-                        <button onClick={async () => {setUsuarioAtual(paciente); await carregarConsultas(paciente.id, "paciente"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(paciente); await carregarConsultas(paciente.id, "paciente", consultasHospital); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Consultas
                         </button>
                       </div>
@@ -1178,7 +1257,7 @@ return (
                         </button>
                       </div>
                       <div className="flex items-center gap-2 p-1">
-                        <button onClick={async () => {setUsuarioAtual(medico); await carregarConsultas(medico.id, "medico"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(medico); await carregarConsultas(medico.id, "medico", consultasHospital); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Consultas
                         </button>
                       </div>
@@ -1242,7 +1321,7 @@ return (
                         </button>
                       </div>
                       <div className="flex items-center gap-2 p-1">
-                        <button onClick={async () => {setUsuarioAtual(paciente); await carregarConsultas(paciente.id, "paciente"); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
+                        <button onClick={async () => {setUsuarioAtual(paciente); await carregarConsultas(paciente.id, "paciente", consultasHospital); setShowConsultaModal(true);}} className="bg-[#215f5b] text-white px-3 py-2 rounded-md hover:bg-[#2a706b] transition cursor-pointer">
                           Consultas
                         </button>
                       </div>
@@ -1265,8 +1344,8 @@ return (
 
       {showModal === "consulta" &&
         renderModal("Marcar Consulta", [
-          { name: "medicoId", type: "select", label: "Medico:", options: todosMedicos },
-          { name: "pacienteId", type: "select", label: "Paciente:", options: todosPacientes },
+          { name: "medicoId", type: "select", label: "Medico:", options: medicos },
+          { name: "pacienteId", type: "select", label: "Paciente:", options: pacientes },
           { name: "data", type: "text", placeholder: "ex: 04/09/2000", label: "Data" },
           { name: "horario", type: "text", placeholder: "ex: 13:59", label: "Horario" },
           { name: "observacoes", type: "text", placeholder: "Detalhes", label: "Observações" },

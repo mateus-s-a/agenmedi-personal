@@ -15,14 +15,86 @@ export function DashboardMedico() {
   const [pacientes, setPacientes] = useState([]);
   const [consultas, setConsultas] = useState([]);
 
-  // Exibe a quantidade de consultas no dia
-  const hoje = new Date().toISOString().split("T")[0];
+  // status das consultas dos pacientes
+  const statusConfig = {
+    AGENDADA: { label: "Agendada", color: "bg-yellow-100 text-yellow-800" },
+    CONFIRMADA: { label: "Confirmada", color: "bg-blue-100 text-blue-800" },
+    CANCELADA: { label: "Cancelada", color: "bg-red-100 text-red-800" },
+    REALIZADA: { label: "Realizada", color: "bg-green-100 text-green-800" },
+    NAO_COMPARECEU: { label: "Não compareceu", color: "bg-gray-200 text-gray-700" },
+  };
 
-  const consultasHoje = consultas.filter((consulta) => {
-    const dataConsulta = consulta.dataHoraInicio.split("T")[0];
-    return dataConsulta === hoje;
+  const statusAtiva = ["AGENDADA", "CONFIRMADA", "REMARCADA"];
+
+  // Exibe a quantidade de consultas da semana
+  function inicioDaSemana(data) {
+    const d = new Date(data);
+    const dia = d.getDay(); // 0 = domingo, 6 = sábado
+    d.setDate(d.getDate() - dia); // volta até o domingo
+    d.setHours(0, 0, 0, 0); // zera horário
+    return d;
+  }
+
+  function fimDaSemana(data) {
+    const inicio = inicioDaSemana(data);
+    const fim = new Date(inicio);
+    fim.setDate(fim.getDate() + 6); // vai até sábado
+    fim.setHours(23, 59, 59, 999); // final do dia
+    return fim;
+  }
+
+  const hoje = new Date();
+  const inicioSemana = inicioDaSemana(hoje);
+  const fimSemana = fimDaSemana(hoje);
+
+  const consultasSemana = consultas.filter((consulta) => {
+  if (!consulta.dataHoraInicio) return false;
+
+  const dataISO = consulta.dataHoraInicio.split("T")[0]; // "2025-11-30"
+  const [ano, mes, dia] = dataISO.split("-").map(Number);
+  const dataConsulta = new Date(ano, mes - 1, dia);
+  dataConsulta.setHours(0, 0, 0, 0);
+
+  return (
+    dataConsulta >= inicioSemana &&
+    dataConsulta <= fimSemana &&
+    ["AGENDADA", "CONFIRMADA", "REMARCADA"].includes(consulta.status)
+  );
+});
+
+
+  // formatar telefone 
+  function formatarTelefoneExibicao(telefone) {
+  if (!telefone) return "-";
+
+  const limpo = telefone.replace(/\D/g, '').slice(0, 11);
+
+  if (limpo.length === 11) {
+    return limpo.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3');
+  }
+
+  if (limpo.length === 10) {
+    return limpo.replace(/^(\d{2})(\d{4})(\d{4})$/, '($1) $2-$3');
+  }
+
+  return telefone; // fallback
+  }
+
+  // formatação de hora para exibição 
+  function formatarDataHora(dataISO) {
+  if (!dataISO) return "-";
+
+  const dataSemUTC = dataISO.replace("Z", "");
+  const data = new Date(dataSemUTC);
+
+  const dataFormatada = data.toLocaleDateString("pt-BR");
+  const horaFormatada = data.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
   });
 
+  return `${dataFormatada} às ${horaFormatada}`;
+}
   // Formulário da agenda
   const [formAgenda, setFormAgenda] = useState({
     diaSemana: "",
@@ -37,6 +109,7 @@ export function DashboardMedico() {
   const apiUrl = import.meta.env.VITE_BACKEND_URL;
   const token = localStorage.getItem("token");
   const user = JSON.parse(localStorage.getItem("user") || "{}");
+
 
   // Dias da semana 
   const dias = [
@@ -88,48 +161,39 @@ export function DashboardMedico() {
   // GET: Carrega pacientes do médico
   async function carregarPacientes() {
     try {
-      // Busca as consultas do médico
-      const respostaConsultas = await fetch(
-        `${apiUrl}/consultas/${user.perfilId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json"
-          }
-        }
-      );
+      const respostaConsultas = await fetch(`${apiUrl}/consultas/por-medico/${user.perfilId}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      })
 
       if (!respostaConsultas.ok) {
-        throw new Error("Erro ao buscar consultas do médico");
+        throw new Error('Erro ao buscar consultas do médico')
       }
 
-      const listaConsultas = await respostaConsultas.json();
-      setConsultas(listaConsultas);
+      const listaConsultas = await respostaConsultas.json()
+      console.log('CONSULTAS DO MÉDICO:', listaConsultas)
 
-      // Busca os pacientes de cada consulta
-      const pacientesPromises = listaConsultas.map((consulta) =>
-        fetch(`${apiUrl}/pacientes/${consulta.pacienteId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json"
-          }
-        }).then((res) => {
-          if (!res.ok) throw new Error("Erro ao buscar paciente");
-          return res.json();
-        })
-      );
+      setConsultas(listaConsultas)
 
-      const pacientesData = await Promise.all(pacientesPromises);
+      const pacientesRespostas = await fetch(`${apiUrl}/pacientes`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      })
 
-      // Remove pacientes duplicados
-      const pacientesUnicos = pacientesData.filter(
-        (paciente, index, self) =>
-          index === self.findIndex((p) => p.id === paciente.id)
-      );
+      if (!pacientesRespostas.ok) {
+        throw new Error('Erro ao buscar pacientes')
+      }
 
-      setPacientes(pacientesUnicos);
+      const listaPacientes = await pacientesRespostas.json()
+      console.log('LISTA DE PACIENTES:', listaPacientes)
+
+      setPacientes(listaPacientes)
     } catch (error) {
-      
+      console.error('ERRO NO carregarPacientes:', error)
     }
   }
 
@@ -186,6 +250,7 @@ export function DashboardMedico() {
       almocoInicio: formAgenda.almocoInicio || null,
       almocoFim: formAgenda.almocoFim || null
     };
+    console.log("BODY ENVIADO PARA O BACKEND:", body);  // <-- AQUI
 
     try {
       const resposta = await fetch(`${apiUrl}/agendas`, {
@@ -199,6 +264,7 @@ export function DashboardMedico() {
 
       if (!resposta.ok) {
         const erroText = await resposta.text();
+        console.error("ERRO BACKEND AGENDA:", erroText);
         throw new Error(erroText || "Erro ao criar agenda");
       }
 
@@ -469,8 +535,8 @@ export function DashboardMedico() {
 
               <div className="bg-white rounded-xl shadow-md p-6 flex flex-col items-center">
                 <Clock className="h-10 w-10 text-[#215f5b] mb-3" />
-                <h3 className="text-sm font-medium text-gray-600">Consultas Hoje</h3>
-                <p className="text-3xl font-bold text-[#215f5b]">{consultasHoje.length}</p>
+                <h3 className="text-sm font-medium text-gray-600">Consultas Marcadas</h3>
+                <p className="text-3xl font-bold text-[#215f5b]">{consultasSemana.length}</p>
               </div>
             </div>
 
@@ -572,57 +638,59 @@ export function DashboardMedico() {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse min-w-[600px]">
-                    <thead>
-                      <tr className="bg-gray-100">
-                        <th className="p-3 text-left text-sm font-semibold text-gray-700">Nome</th>
-                        <th className="p-3 text-left text-sm font-semibold text-gray-700">E-mail</th>
-                        <th className="p-3 text-left text-sm font-semibold text-gray-700">Telefone</th>
-                        <th className="p-3 text-left text-sm font-semibold text-gray-700">Data da Consulta</th>
-                      </tr>
-                    </thead>
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {consultas.slice(0, 6).map((consulta) => {
+                      const paciente = pacientes.find(
+                        (p) => String(p.id) === String(consulta.pacienteId)
+                      );
 
-                    <tbody>
-                      {consultas.slice(0, 5).map((consulta) => { // Mostra apenas os 5 primeiros no painel
-                        const paciente = pacientes.find(
-                          (p) => p.id === consulta.pacienteId
-                        );
+                      if (!paciente) return null;
 
-                        if (!paciente) return null;
-
-                        return (
-                          <tr
-                            key={consulta.id}
-                            className="border-t hover:bg-gray-50 transition-colors"
-                          >
-                            <td className="p-3 text-sm">{paciente.nome}</td>
-                            <td className="p-3 text-sm">{paciente.email}</td>
-                            <td className="p-3 text-sm">{paciente.telefone}</td>
-                            <td className="p-3 text-sm">
-                              {new Date(
-                                consulta.dataHoraInicio
-                              ).toLocaleDateString("pt-BR")}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  {consultas.length > 5 && (
-                    <div className="mt-4 text-center">
-                      <p className="text-sm text-gray-500">
-                        Mostrando 5 de {consultas.length} consultas. 
-                        <button 
-                          onClick={() => setActiveSection("pacientes")}
-                          className="ml-1 text-[#215f5b] hover:text-[#2a706b] font-medium cursor-pointer"
+                      return (
+                        <div
+                          key={consulta.id}
+                          className="bg-white rounded-xl shadow-md p-5 hover:shadow-lg transition-shadow"
                         >
-                          Ver todos
-                        </button>
-                      </p>
+                          <div className="flex items-center gap-3 mb-3">
+                            <Users className="h-6 w-6 text-[#215f5b]" />
+                            <h3 className="text-lg font-semibold text-[#215f5b]">
+                              {paciente.nome}
+                            </h3>
+                          </div>
+
+                          <div className="space-y-2 text-sm">
+                            <p><strong>Email:</strong> {paciente.email}</p>
+                            <p><strong>Telefone:</strong> {formatarTelefoneExibicao(paciente.telefone)}</p>
+                            <p>
+                              <strong>Consulta:</strong>{" "}
+                              {formatarDataHora(consulta.dataHoraInicio)}
+                            </p>
+                            <div className="mt-2">
+                              <span
+                                className={`text-1xl font-semibold px-4 py-1 rounded-full ${statusConfig[consulta.status]?.color || "bg-gray-100 text-gray-700"
+                                  }`}
+                              >
+                                {statusConfig[consulta.status]?.label || consulta.status}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {consultas.length > 6 && (
+                    <div className="mt-6 text-center">
+                      <button
+                        onClick={() => setActiveSection("pacientes")}
+                        className="text-[#215f5b] hover:text-[#2a706b] font-semibold cursor-pointer"
+                      >
+                        Ver todos os pacientes →
+                      </button>
                     </div>
                   )}
-                </div>
+                </>
               )}
             </div>
           </section>
@@ -724,51 +792,56 @@ export function DashboardMedico() {
                 </p>
               </div>
             ) : (
-              <div className="bg-white rounded-xl shadow-lg p-6 overflow-x-auto">
-                <h3 className="text-xl font-semibold mb-4 text-[#215f5b]">
-                  Meus Pacientes ({consultas.length} consultas)
-                </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                {consultas.map((consulta) => {
+                  const paciente = pacientes.find(
+                    (p) => String(p.id) === String(consulta.pacienteId)
+                  );
 
-                <table className="w-full border-collapse min-w-[600px]">
-                  <thead>
-                    <tr className="bg-gray-100">
-                      <th className="p-3 text-left text-sm font-semibold text-gray-700">Nome</th>
-                      <th className="p-3 text-left text-sm font-semibold text-gray-700">E-mail</th>
-                      <th className="p-3 text-left text-sm font-semibold text-gray-700">Telefone</th>
-                      <th className="p-3 text-left text-sm font-semibold text-gray-700">Data da Consulta</th>
-                    </tr>
-                  </thead>
+                  if (!paciente) return null;
 
-                  <tbody>
-                    {consultas.map((consulta) => {
-                      const paciente = pacientes.find(
-                        (p) => p.id === consulta.pacienteId
-                      );
+                  return (
+                    <div
+                      key={consulta.id}
+                      className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow"
+                    >
+                      <div className="flex items-center gap-3 mb-4">
+                        <Users className="h-6 w-6 text-[#215f5b]" />
+                        <h3 className="text-lg font-semibold text-[#215f5b]">
+                          {paciente.nome}
+                        </h3>
+                      </div>
 
-                      if (!paciente) return null;
+                      <div className="space-y-2 text-sm">
+                        <p>
+                          <strong>Email:</strong> {paciente.email}
+                        </p>
 
-                      return (
-                        <tr
-                          key={consulta.id}
-                          className="border-t hover:bg-gray-50 transition-colors"
-                        >
-                          <td className="p-3 text-sm">{paciente.nome}</td>
-                          <td className="p-3 text-sm">{paciente.email}</td>
-                          <td className="p-3 text-sm">{paciente.telefone}</td>
-                          <td className="p-3 text-sm">
-                            {new Date(
-                              consulta.dataHoraInicio
-                            ).toLocaleDateString("pt-BR")}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                        <p>
+                          <strong>Telefone:</strong> {formatarTelefoneExibicao(paciente.telefone)}
+                        </p>
+
+                        <p>
+                          <strong>Consulta:</strong>{" "}
+                          {formatarDataHora(consulta.dataHoraInicio)}
+                        </p>
+                        <div className="mt-2">
+                              <span
+                                className={`text-1xl font-semibold px-4 py-1 rounded-full ${statusConfig[consulta.status]?.color || "bg-gray-100 text-gray-700"
+                                  }`}
+                              >
+                                {statusConfig[consulta.status]?.label || consulta.status}
+                              </span>
+                            </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>
         )}
+
 
         {/* Modal */}
         {showModal === "agenda" &&
